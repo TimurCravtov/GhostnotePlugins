@@ -42,15 +42,15 @@ pub fn phrase(group: &str, preset: &str, v: &Values) -> Phrase {
             }
         }
         ("Bass", _) => {
-            for (bar, root) in [33, 33, 29, 31].into_iter().enumerate() {
+            for (bar, root) in [45, 45, 41, 43].into_iter().enumerate() {
                 for (at, len, v, up) in [(0.0, 0.9, 0.95, 0), (1.5, 0.4, 0.7, 0), (2.0, 0.9, 0.85, 0), (3.0, 0.4, 0.75, 12), (3.5, 0.4, 0.7, 7)] {
                     add(bar as f32 * 4.0 + at, len, v, &[root + up]);
                 }
             }
         }
-        // Wobbles need long notes.
+        // Wobbles need long notes. Like the basses they sound an octave below the key.
         _ => {
-            for (t, len, n) in [(0.0, 7.9, 29), (8.0, 3.9, 29), (12.0, 1.9, 32), (14.0, 1.9, 27)] {
+            for (t, len, n) in [(0.0, 7.9, 41), (8.0, 3.9, 41), (12.0, 1.9, 44), (14.0, 1.9, 39)] {
                 add(t, len, 0.9, &[n]);
             }
         }

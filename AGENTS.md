@@ -12,6 +12,7 @@ npm run package -- guitar --platform windows   # from Linux: needs mingw-w64, ns
 npm run dev                          # website with demos; needs the wasm32-unknown-unknown target
 npm run build                        # the same, built into dist/
 npm run media                        # redraws plugins/*/page/media after a change to a window
+npm run og                           # redraws the link previews (og.png) from covers and texts; needs Chrome or Edge
 ```
 
 Check a VST3 with pluginval: `pluginval --strictness-level 8 --validate "<path>.vst3"`. Under wine its

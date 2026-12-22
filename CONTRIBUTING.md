@@ -22,6 +22,7 @@ Everything about a plugin lives in `plugins/<name>`; the website, installers and
 | `examples/screenshot.rs` | Draws the window into PNG files: `npm run media` runs it |
 | `page/index.astro` | The page, wrapped in `PluginPage`, which adds title, download and demo |
 | `page/cover.png` | The picture on the home page, written by `npm run media` |
+| `page/og.png` | The picture that chats and social networks show for a link to the plugin, written by `npm run og` |
 
 Give each plugin its own VST3 class id and never change it, nor the ids of its parameters: they are
 saved in people's projects. The names of parameters and choices are saved in preset files, so keep them too.

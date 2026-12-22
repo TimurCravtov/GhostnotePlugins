@@ -7,6 +7,7 @@
     "package": "node scripts/package.mjs",
     "demo": "node scripts/demo.mjs",
     "media": "node scripts/media.mjs",
+    "og": "node scripts/og.mjs",
     "dev": "node scripts/demo.mjs && astro dev",
     "build": "node scripts/demo.mjs && astro build",
     "preview": "astro preview"

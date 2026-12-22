@@ -20,9 +20,12 @@ const data = plugins().map(({ dir, ...p }) => ({
   ),
 }));
 
+// GitHub Pages says where it puts the site: on our own domain, or under github.io without one.
+const site = new URL((process.env.SITE_URL || "https://plugins.ghostnotedaw.com").replace(/^http:/, "https:"));
+
 export default defineConfig({
-  site: "https://timurcravtov.github.io",
-  base: "/GhostnotePlugins",
+  site: site.origin,
+  base: site.pathname,
   trailingSlash: "always",
   srcDir: "./site/src",
   publicDir: "./site/public",

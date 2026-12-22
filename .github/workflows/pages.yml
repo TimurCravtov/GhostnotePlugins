@@ -1,7 +1,8 @@
 name: Website
 
 # Builds the website with every plugin's browser demo and puts it on GitHub Pages.
-# Once, in the repository's settings: Pages > Source > GitHub Actions.
+# Once, in the repository's settings: Pages > Source > GitHub Actions, and the custom domain
+# plugins.ghostnotedaw.com (a CNAME record to timurcravtov.github.io).
 
 on:
   push:
@@ -30,6 +31,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        id: pages
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -43,6 +46,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - run: npm run build
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

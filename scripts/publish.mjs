@@ -31,6 +31,6 @@ if (!count) {
 function changes(p) {
   const text = readFileSync(join(p.dir, "CHANGELOG.md"), "utf8");
   const part = text.split(/^## /m).find((s) => s.startsWith(p.version));
-  if (!part) throw new Error(`plugins/${p.slug}/CHANGELOG.md says nothing about ${p.version}`);
+  if (!part) throw new Error(`plugins/${p.folder}/CHANGELOG.md says nothing about ${p.version}`);
   return part.slice(part.indexOf("\n")).trim() + "\n";
 }

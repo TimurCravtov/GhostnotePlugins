@@ -9,7 +9,7 @@ const archive = (name: string) => (/\.(zip)$/.test(name) ? "ZIP" : "installer");
 ---
 {offers.length === 0 ? (
   <div class="get">
-    <a class="btn" href={`${repo}/tree/main/plugins/${plugin.slug}#build`}>Build it from source</a>
+    <a class="btn" href={`${repo}/tree/main/plugins/${plugin.folder}#build`}>Build it from source</a>
     <p class="note">Version {plugin.version} has no installers yet. They will be here once it is released.</p>
   </div>
 ) : (

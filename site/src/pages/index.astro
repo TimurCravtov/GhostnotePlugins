@@ -6,8 +6,8 @@ import Download from "../components/Download.astro";
 import { path, plugins } from "../data";
 // Each plugin's page/cover.png stands for it here.
 const covers = import.meta.glob<{ default: ImageMetadata }>("../../../plugins/*/page/cover.png", { eager: true });
-const cover = (slug: string) => covers[`../../../plugins/${slug}/page/cover.png`].default;
-const og = await getImage({ src: cover(plugins[0].slug), width: 1200, format: "png" });
+const cover = (folder: string) => covers[`../../../plugins/${folder}/page/cover.png`].default;
+const og = await getImage({ src: cover(plugins[0].folder), width: 1200, format: "png" });
 ---
 <Base title="Ghostnote Plugins: free, open-source VST3 plugins" description="Free, open-source VST3 plugins for Ghostnote and every other DAW. Try them in your browser before you install anything." image={og.src}>
   <div class="wrap hero">
@@ -17,7 +17,7 @@ const og = await getImage({ src: cover(plugins[0].slug), width: 1200, format: "p
   {plugins.map((p) => (
     <section class="wrap plugin">
       <a class="shot" href={path(`plugins/${p.slug}/`)} aria-label={`${p.name}: try it`}>
-        <Image src={cover(p.slug)} alt={`The window of ${p.name}`} widths={[640, 1120, 2080]} sizes="(max-width:1120px) 100vw, 1072px" loading="eager" />
+        <Image src={cover(p.folder)} alt={`The window of ${p.name}`} widths={[640, 1120, 2080]} sizes="(max-width:1120px) 100vw, 1072px" loading="eager" />
       </a>
       <div class="about">
         <div>

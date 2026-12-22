@@ -7,9 +7,9 @@ other DAW that loads VST3.
 
 | Plugin | What it is | Try it | Download |
 | --- | --- | --- | --- |
-| [**Ghostnote Guitar**](plugins/guitar) | Seven modelled guitars and basses with amp, cabinets and effects | [In the browser](https://timurcravtov.github.io/GhostnotePlugins/plugins/guitar/) | [Releases](https://github.com/TimurCravtov/GhostnotePlugins/releases) |
+| [**Ghostnote Guitar**](plugins/GhostnoteGuitar) | Seven modelled guitars and basses with amp, cabinets and effects | [In the browser](https://timurcravtov.github.io/GhostnotePlugins/plugins/guitar/) | [Releases](https://github.com/TimurCravtov/GhostnotePlugins/releases) |
 
-![Ghostnote Guitar](plugins/guitar/page/cover.png)
+![Ghostnote Guitar](plugins/GhostnoteGuitar/page/cover.png)
 
 ## Install
 

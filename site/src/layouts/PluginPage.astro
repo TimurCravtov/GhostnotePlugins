@@ -24,7 +24,7 @@ const og = await getImage({ src: picture, width: 1200, format: "png" });
   <section class="wrap section end">
     <h2>Get {plugin.name}</h2>
     <Download plugin={plugin} />
-    <p class="sub"><a href={`${repo}/tree/main/plugins/${plugin.slug}`}>Source code</a> and <a href={`${repo}/releases`}>all versions</a> are on GitHub.</p>
+    <p class="sub"><a href={`${repo}/tree/main/plugins/${plugin.folder}`}>Source code</a> and <a href={`${repo}/releases`}>all versions</a> are on GitHub.</p>
   </section>
 </Base>
 <style>

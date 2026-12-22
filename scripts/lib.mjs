@@ -7,22 +7,26 @@ import { fileURLToPath } from "node:url";
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const REPO = "TimurCravtov/GhostnotePlugins";
 
-/** Every folder in plugins/ with a plugin.json. The version comes from its Cargo.toml. */
+/**
+ * Every folder in plugins/ with a plugin.json. The version comes from its Cargo.toml. `slug` is the
+ * short name in web addresses, release tags and commands; the folder may be called something else.
+ */
 export function plugins() {
   const dir = join(root, "plugins");
   return readdirSync(dir)
-    .filter((slug) => existsSync(join(dir, slug, "plugin.json")))
-    .map((slug) => {
-      const info = JSON.parse(readFileSync(join(dir, slug, "plugin.json"), "utf8"));
-      const version = readFileSync(join(dir, slug, "Cargo.toml"), "utf8").match(/^version = "(.+)"$/m)?.[1];
-      if (!version) throw new Error(`plugins/${slug}/Cargo.toml has no version`);
-      return { slug, ...info, version, dir: join(dir, slug), tag: `${slug}-v${version}`, files: files(info.name, version) };
+    .filter((folder) => existsSync(join(dir, folder, "plugin.json")))
+    .map((folder) => {
+      const info = JSON.parse(readFileSync(join(dir, folder, "plugin.json"), "utf8"));
+      const version = readFileSync(join(dir, folder, "Cargo.toml"), "utf8").match(/^version = "(.+)"$/m)?.[1];
+      if (!info.slug) throw new Error(`plugins/${folder}/plugin.json has no slug`);
+      if (!version) throw new Error(`plugins/${folder}/Cargo.toml has no version`);
+      return { ...info, folder, version, dir: join(dir, folder), tag: `${info.slug}-v${version}`, files: files(info.name, version) };
     });
 }
 
 export function plugin(slug) {
-  const found = plugins().find((p) => p.slug === slug);
-  if (!found) throw new Error(`There is no plugins/${slug}/plugin.json. Known: ${plugins().map((p) => p.slug).join(", ")}`);
+  const found = plugins().find((p) => p.slug === slug || p.folder === slug);
+  if (!found) throw new Error(`There is no plugin "${slug}". Known: ${plugins().map((p) => p.slug).join(", ")}`);
   return found;
 }
 

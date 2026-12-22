@@ -5,7 +5,10 @@ declare const __REPO__: string;
 export type Platform = "windows" | "macos" | "linux";
 
 export interface Plugin {
+  /** The short name in web addresses. */
   slug: string;
+  /** Its folder in plugins/. */
+  folder: string;
   name: string;
   kind: string;
   formats: string[];

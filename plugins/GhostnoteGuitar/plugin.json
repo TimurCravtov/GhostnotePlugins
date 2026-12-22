@@ -1,4 +1,5 @@
 {
+  "slug": "guitar",
   "name": "Ghostnote Guitar",
   "crate": "ghostnote-guitar",
   "bundleId": "io.github.timurcravtov.ghostnote.guitar",

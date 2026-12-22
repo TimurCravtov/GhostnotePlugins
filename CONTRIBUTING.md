@@ -9,7 +9,7 @@ Everything about a plugin lives in `plugins/<name>`; the website, installers and
 
 | File | What it is for |
 | --- | --- |
-| `plugin.json` | Name, crate, bundle id, texts, systems where it has a window, cover picture |
+| `plugin.json` | Short name (`slug`) for addresses, tags and commands, name, crate, bundle id, texts, systems where it has a window, cover picture |
 | `Cargo.toml` | The crate, built as `cdylib` and `rlib`. Its `version` is the plugin's version |
 | `README.md`, `CHANGELOG.md` | The changelog needs a `## <version>` part; it becomes the release notes |
 | `src/web.rs` | The browser demo (optional, see below) |

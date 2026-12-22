@@ -5,7 +5,7 @@ export function getStaticPaths() {
 }
 const pages = import.meta.glob<{ default: any }>("../../../../plugins/*/page/index.astro", { eager: true });
 const { plugin } = Astro.props;
-const Page = pages[`../../../../plugins/${plugin.slug}/page/index.astro`]?.default;
-if (!Page) throw new Error(`plugins/${plugin.slug} needs a page/index.astro`);
+const Page = pages[`../../../../plugins/${plugin.folder}/page/index.astro`]?.default;
+if (!Page) throw new Error(`plugins/${plugin.folder} needs a page/index.astro`);
 ---
 <Page plugin={plugin} />

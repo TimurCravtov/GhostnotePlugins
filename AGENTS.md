@@ -22,6 +22,8 @@ window test hangs with any plugin, so add `--skip-gui-tests` there.
 - Never change a plugin's class id or renumber its parameters: they are saved in projects. Add new
   parameters at the end.
 - Never rename a parameter or a choice either: preset files (`docs/PRESETS.md`) use their names.
+- Shared code (VST3, window, preset picker, demo) is in `crates/kit`; a change there reaches every plugin.
+- `plugins/GhostnoteSynth` is unfinished: only its window works. It has no `plugin.json`, so nothing releases it.
 - Built-in presets are `plugins/<name>/presets/Ghostnote.gnpack`, read by `crates/presets` like anybody else's.
 - `process` must not allocate, lock or panic; `tests/playing.rs` checks allocation.
 - Pages of a plugin go in `plugins/<name>/page`; only shared parts go in `site/`.

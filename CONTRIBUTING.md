@@ -5,15 +5,20 @@ agree that your work is published under the [Apache License 2.0](LICENSE).
 
 ## Adding a plugin
 
+`crates/kit` has what all plugins share: the VST3 side, the window with its controls and preset
+picker, preset files and the browser demo. A plugin describes itself in one `About` in `src/lib.rs`,
+brings an `Engine` that makes the sound and a `Face` that lays out its window, and calls
+`ghostnote_kit::vst3!` and `ghostnote_kit::web!`.
+
 Everything about a plugin lives in `plugins/<name>`; the website, installers and releases find it there.
 
 | File | What it is for |
 | --- | --- |
-| `plugin.json` | Short name (`slug`) for addresses, tags and commands, name, crate, bundle id, texts, systems where it has a window, cover picture |
+| `plugin.json` | Without it the website, installers and releases leave the plugin out, so a new one can wait on `main` until it is ready. Short name (`slug`) for addresses, tags and commands, name, crate, bundle id, texts, systems where it has a window, cover picture |
 | `Cargo.toml` | The crate, built as `cdylib` and `rlib`. Its `version` is the plugin's version |
 | `README.md`, `CHANGELOG.md` | The changelog needs a `## <version>` part; it becomes the release notes |
 | `presets/Ghostnote.gnpack` | The sounds it comes with, in the [preset format](docs/PRESETS.md) that all plugins share, read with `crates/presets` |
-| `src/web.rs` | The browser demo (optional, see below) |
+| `src/lib.rs` | The `About` of the plugin |
 | `examples/screenshot.rs` | Draws the window into PNG files: `npm run media` runs it |
 | `page/index.astro` | The page, wrapped in `PluginPage`, which adds title, download and demo |
 | `page/cover.png` | The picture on the home page, written by `npm run media` |
@@ -23,7 +28,7 @@ saved in people's projects. The names of parameters and choices are saved in pre
 
 ## Browser demos
 
-`src/web.rs` compiles the plugin's own sound and window to WebAssembly behind plain functions. The
+`ghostnote_kit::web!` compiles the plugin's own sound and window to WebAssembly behind plain functions. The
 page calls them from `site/src/scripts/demo.ts` (window) and `site/public/demo/worklet.js` (sound).
 
 | Functions | Job |
@@ -39,7 +44,7 @@ page calls them from `site/src/scripts/demo.ts` (window) and `site/public/demo/w
 | `window_phrase`, `window_phrase_len`, `phrase_seconds` | What the Play button plays |
 
 WebAssembly cannot flush denormal numbers, which makes fading sounds very slow. Every feedback path has
-to do it itself; see `flush` in the guitar's `dsp/util.rs`.
+to do it itself; see `flush` in `crates/kit/src/dsp/util.rs`.
 
 ## Releasing
 

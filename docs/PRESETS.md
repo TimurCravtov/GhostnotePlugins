@@ -64,7 +64,7 @@ numbers, never code.
   numbers out of range are moved to the nearest end. That keeps old presets working in newer plugins
   and the other way round.
 - What belongs to the song and not to the sound is ignored. For the guitar that is `Volume`, `Tune` and
-  `Tuning`.
+  `Tuning`, for the synth `Volume` and `Tune`.
 
 ## A pack
 
@@ -87,6 +87,10 @@ another. A pack can hold 1000 presets and be 4 MB long.
 ## Categories of the guitar
 
 `Electric`, `Hollow`, `Acoustic` and `Bass`.
+
+## Categories of the synth
+
+`Wobble`, `Bass`, `Lead`, `Keys`, `Pad` and `Arp`. A sound saved in the plugin gets `My sounds`.
 
 ## In code
 

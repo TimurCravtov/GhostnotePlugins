@@ -11,6 +11,7 @@ pub mod ui;
 use std::sync::OnceLock;
 
 use ghostnote_kit::About;
+use ghostnote_kit::ui::picker::Shelf;
 
 use params::P;
 
@@ -25,7 +26,7 @@ pub static ABOUT: About = About {
     not_in_presets: &[P::Volume as usize, P::Tune as usize],
     built_in: include_str!("../presets/Ghostnote.gnpack"),
     category: |_| "My sounds".to_string(),
-    shelves: None,
+    shelves: Some(&SHELVES),
     engine: |sample_rate| Box::new(dsp::engine::Synth::new(sample_rate)),
     view: dsp::engine::VIEW,
     face: || Box::new(ui::Orbs::default()),
@@ -35,5 +36,28 @@ pub static ABOUT: About = About {
     sounds: OnceLock::new(),
 };
 
+/// Seven sounds fit side by side.
+const SHELVES: [Shelf; 6] = [
+    Shelf { title: "Wobble", groups: &["Wobble"], row: 0, column: 0 },
+    Shelf { title: "Bass", groups: &["Bass"], row: 1, column: 0 },
+    Shelf { title: "Lead", groups: &["Lead"], row: 2, column: 0 },
+    Shelf { title: "Keys", groups: &["Keys"], row: 2, column: 4 },
+    Shelf { title: "Pad", groups: &["Pad"], row: 3, column: 0 },
+    Shelf { title: "Arp", groups: &["Arp"], row: 3, column: 4 },
+];
+
 ghostnote_kit::vst3!(crate::ABOUT);
 ghostnote_kit::web!(crate::ABOUT);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_built_in_presets_are_fine() {
+        ghostnote_kit::presets::check(&ABOUT);
+        for p in ABOUT.sounds() {
+            assert!(SHELVES.iter().any(|s| s.groups.contains(&p.group.as_str())), "{}", p.name);
+        }
+    }
+}

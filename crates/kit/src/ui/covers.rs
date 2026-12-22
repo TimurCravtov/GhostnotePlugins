@@ -322,22 +322,6 @@ fn print(c: &mut Canvas, dice: &mut Dice) {
     c.outline(0.4, 0.4, SIZE - 0.8, SIZE - 0.8, 0.0, 0.8, white.alpha(0.14));
 }
 
-/// The record in a sleeve, for the preset that is playing.
-pub fn record(c: &mut Canvas, x: f32, y: f32, label: Ink) {
-    let r = SIZE * 0.5 - 3.0;
-    c.circle(x, y + 1.5, r, Ink(0, 0, 0, 0.5));
-    c.circle(x, y, r, Ink::hex(0x0b0b0b));
-    for i in 0..9 {
-        c.ring(x, y, r - 3.0 - 3.6 * i as f32, 0.6, Ink(255, 255, 255, if i % 3 == 0 { 0.13 } else { 0.06 }));
-    }
-    c.circle(x, y, 17.0, label);
-}
-
-/// The strongest colour of a sleeve.
-pub fn accent(name: &str) -> Ink {
-    PALETTES[look(name).0].colors[0]
-}
-
 /// For the tests of the plugins: no two presets get the same sleeve.
 pub fn check(about: &'static crate::About) {
     let sounds = about.sounds();

@@ -1,0 +1,12 @@
+{
+  "slug": "synth",
+  "name": "Ghostnote Synth",
+  "crate": "ghostnote-synth",
+  "bundleId": "io.github.timurcravtov.ghostnote.synth",
+  "kind": "Instrument",
+  "formats": ["VST3"],
+  "tagline": "Wobbles, growls and everything around them",
+  "summary": "A wavetable synthesizer for dubstep: two oscillators with sixteen tables, a filter that speaks vowels, a lane that draws the wobble step by step, and effects.",
+  "window": ["windows"],
+  "cover": "window"
+}

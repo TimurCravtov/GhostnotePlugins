@@ -84,13 +84,9 @@ pub fn sleeve(name: &str, size: f32, scale: f32, fonts: &Fonts) -> Option<Pixmap
     pm.fill(p.ground.color());
     let c = &mut Canvas { pm: &mut pm, scale: px as f32 / SIZE, fonts };
     let titled = size > SIZE * 0.5;
-    let lines: Vec<&str> = if titled { name.split(' ').collect() } else { Vec::new() };
     // The title gets a band of its own, above or below the picture.
     let below = dice.next() < 0.4;
-    let mut text = 17.0f32;
-    for l in &lines {
-        text = text.min(17.0 * (SIZE - 18.0) / c.width(17.0, true, l));
-    }
+    let (text, lines) = if titled { title(c, name) } else { (0.0, Vec::new()) };
     let band = if titled { 13.0 + lines.len() as f32 * text * 1.06 } else { 0.0 };
     let top = if below { 0.0 } else { band };
     artwork(c, motif, p, &mut dice, top, SIZE - band);
@@ -103,6 +99,35 @@ pub fn sleeve(name: &str, size: f32, scale: f32, fonts: &Fonts) -> Option<Pixmap
     }
     print(c, &mut dice);
     Some(pm)
+}
+
+/// Breaks a name into lines and finds the size at which they fit: one line for each of two words, up
+/// to four lines for longer names.
+fn title(c: &Canvas, name: &str) -> (f32, Vec<String>) {
+    let room = SIZE - 18.0;
+    let words: Vec<&str> = name.split_whitespace().collect();
+    if words.len() <= 2 {
+        let widest = words.iter().map(|w| c.width(17.0, true, w)).fold(room, f32::max);
+        return ((17.0 * room / widest).max(6.0), words.iter().map(|w| w.to_string()).collect());
+    }
+    let mut size = 17.0;
+    loop {
+        let mut lines: Vec<String> = Vec::new();
+        for w in &words {
+            match lines.last_mut() {
+                Some(l) if c.width(size, true, &format!("{l} {w}")) <= room => {
+                    l.push(' ');
+                    l.push_str(w);
+                }
+                _ => lines.push(w.to_string()),
+            }
+        }
+        let fits = lines.len() <= 4 && lines.len() as f32 * size <= 52.0 && lines.iter().all(|l| c.width(size, true, l) <= room);
+        if fits || size <= 6.0 {
+            return (size, lines);
+        }
+        size -= 0.5;
+    }
 }
 
 /// Fills the strip from `y`, `h` high. May paint past it: the title's band covers that.

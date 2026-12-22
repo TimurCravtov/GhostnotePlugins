@@ -5,8 +5,13 @@ mod covers;
 pub mod guitar;
 mod hardware;
 pub mod paint;
+pub mod picker;
+#[cfg(windows)]
+mod dialogs;
 #[cfg(windows)]
 pub mod window;
+
+use std::path::Path;
 
 use tiny_skia::Pixmap;
 
@@ -14,9 +19,10 @@ use crate::dsp::engine::{Note, StringView};
 use crate::dsp::model::{MODELS, Model};
 use crate::params::{P, PARAMS, Range};
 use crate::edits::Edits;
-use crate::presets::PRESETS;
+use crate::presets::{self, PLUGIN, Preset};
 use hardware::{Finish, Knobs, Touch};
 use paint::*;
+use picker::{Button, Id, Picker, Spot};
 
 /// Window size in unscaled units.
 pub const WIDTH: f32 = 1040.0;
@@ -74,8 +80,9 @@ pub enum Target {
     Step(usize, i32),
     PresetMenu,
     PresetStep(i32),
-    Preset(usize),
-    /// Anywhere outside the open preset menu.
+    /// Something in the open preset picker.
+    Picker(Spot),
+    /// Anywhere outside the open preset picker.
     MenuBackdrop,
     Fret(usize, i32),
 }
@@ -83,31 +90,38 @@ pub enum Target {
 /// What a press started, until the button is released.
 enum Drag {
     Knob { id: usize, y: f32, value: f32 },
+    Scroll { y: f32 },
+    /// Buttons act when the mouse is released on them.
+    Press(Button),
     Strum { at: Option<(usize, i32)>, note: Option<u8> },
 }
 
 pub struct Editor {
     edits: Edits,
     fonts: Fonts,
-    preset: Option<usize>,
+    preset: Option<Id>,
     menu: bool,
+    picker: Picker,
+    request: Option<Button>,
     hover: Option<Target>,
     drag: Option<Drag>,
     phase: f32,
     /// Layers, redrawn only when what they show changes.
     wood: Option<(usize, f32, Pixmap)>,
     knobs: Option<Knobs>,
-    /// The presets' sleeves, drawn when the menu first opens, and the small one in the header.
-    sleeves: Option<(f32, Vec<Pixmap>)>,
-    small: Option<(usize, f32, Pixmap)>,
-    /// The window with the open menu, without what the mouse changes.
-    shelf: Option<Pixmap>,
+    /// The small sleeve in the header.
+    small: Option<(String, f32, Pixmap)>,
+    /// The darkened window behind the open picker.
+    backdrop: Option<Pixmap>,
     still: Option<Pixmap>,
     frame: Option<Pixmap>,
     seen: [f32; crate::params::COUNT],
     strings: [StringView; 6],
     meter: [f32; 2],
+    /// The panels have to be drawn again.
     stale: bool,
+    /// Only what is drawn on every frame has changed.
+    moved: bool,
 }
 
 /// Which part of the window changed.
@@ -155,58 +169,32 @@ fn step_box(cell: [f32; 4], dir: i32) -> [f32; 4] {
     [if dir < 0 { mid - 24.0 } else { mid + 1.0 }, cell[1] + 50.0, 23.0, 17.0]
 }
 
-const MENU: [f32; 4] = [12.0, 46.0, WIDTH - 24.0, 514.0];
-/// Height of the title above a pack's shelves, which says who made it.
-const PACK_H: f32 = 40.0;
-const SHELF: usize = 7;
-const SHELF_H: f32 = 152.0;
-
-/// Shelf and place of a preset in the menu: electric guitars fill the first shelves, basses the
-/// rest of the second one, acoustics the third.
-fn place(i: usize) -> (usize, usize) {
-    let kind = |g: &str| match g {
-        "Acoustic" => 1,
-        "Bass" => 2,
-        _ => 0,
-    };
-    let own = kind(&PRESETS[i].group);
-    let nth = PRESETS[..i].iter().filter(|p| kind(&p.group) == own).count();
-    match own {
-        1 => (2, nth),
-        2 => (1, 3 + nth),
-        _ => (nth / SHELF, nth % SHELF),
-    }
-}
-
-/// The part of the menu that belongs to a preset, with its sleeve in the top left corner.
-fn menu_box(i: usize) -> [f32; 4] {
-    let (shelf, nth) = place(i);
-    let w = (MENU[2] - 26.0) / SHELF as f32;
-    [MENU[0] + 24.0 + w * nth as f32, MENU[1] + PACK_H + 28.0 + SHELF_H * shelf as f32, w, SHELF_H - 26.0]
-}
-
 impl Editor {
-    pub fn new(edits: Edits, fonts: Fonts) -> Self {
-        let preset = PRESETS.iter().position(|p| p.matches(&edits.shared.values));
+    /// `folder` holds the player's presets. Without one they are forgotten with the window.
+    pub fn new(edits: Edits, fonts: Fonts, folder: Option<&Path>) -> Self {
+        let picker = Picker::new(folder);
+        let preset = picker.matching(&edits.shared.values);
         Self {
             edits,
             fonts,
             preset,
             menu: false,
+            picker,
+            request: None,
             hover: None,
             drag: None,
             phase: 0.0,
             wood: None,
             knobs: None,
-            sleeves: None,
             small: None,
-            shelf: None,
+            backdrop: None,
             still: None,
             frame: None,
             seen: [f32::NAN; crate::params::COUNT],
             strings: Default::default(),
             meter: [0.0; 2],
             stale: true,
+            moved: false,
         }
     }
 
@@ -242,10 +230,7 @@ impl Editor {
 
     pub fn target(&self, x: f32, y: f32) -> Option<Target> {
         if self.menu {
-            return Some(match (0..PRESETS.len()).find(|&i| inside(menu_box(i), x, y)) {
-                Some(i) => Target::Preset(i),
-                None => Target::MenuBackdrop,
-            });
+            return Some(self.picker.hit(x, y).map_or(Target::MenuBackdrop, Target::Picker));
         }
         let [bx, by, bw, bh] = PRESET_BOX;
         if inside([bx, by, 28.0, bh], x, y) {
@@ -285,17 +270,22 @@ impl Editor {
             }
             Some(Target::Option(id, i)) => self.edits.once(id, PARAMS[id].normalized(i as f32)),
             Some(Target::Step(id, d)) => self.nudge(id, d as f32),
-            Some(Target::PresetMenu) => self.menu = true,
+            Some(Target::PresetMenu) => self.open_menu(),
             Some(Target::MenuBackdrop) => self.menu = false,
             Some(Target::PresetStep(d)) => {
-                let n = PRESETS.len() as i32;
-                let next = self.preset.map_or(if d > 0 { 0 } else { n - 1 }, |p| (p as i32 + d).rem_euclid(n));
-                self.load(next as usize);
+                if let Some(next) = self.picker.step(self.preset, d) {
+                    self.load(next);
+                }
             }
-            Some(Target::Preset(i)) => {
-                self.menu = false;
-                self.load(i);
-            }
+            Some(Target::Picker(spot)) => match spot {
+                Spot::Preset(id) => {
+                    self.menu = false;
+                    self.load(id);
+                }
+                Spot::Button(b) => self.drag = Some(Drag::Press(b)),
+                Spot::Scrollbar => self.drag = Some(Drag::Scroll { y }),
+                Spot::Blank => {}
+            },
             Some(Target::Fret(..)) => {
                 self.drag = Some(Drag::Strum { at: None, note: None });
                 self.strum_to(target);
@@ -317,6 +307,16 @@ impl Editor {
                 let (id, value) = (*id, *value);
                 self.edits.set(id, value);
             }
+            Some(Drag::Scroll { y: from }) => {
+                let by = y - *from;
+                *from = y;
+                self.picker.drag(by);
+                self.moved = true;
+            }
+            Some(Drag::Press(_)) => {
+                self.hover = self.target(x, y);
+                self.moved = true;
+            }
             Some(Drag::Strum { .. }) => {
                 let target = self.target(x, y);
                 self.strum_to(target);
@@ -324,9 +324,10 @@ impl Editor {
             None => {
                 let target = self.target(x, y);
                 if target != self.hover {
-                    // Fret markers and sleeves are drawn on every frame, the rest with the panels.
-                    let quiet = |t: Option<Target>| matches!(t, None | Some(Target::Fret(..) | Target::Preset(_)));
+                    // Fret markers and the picker are drawn on every frame, the rest with the panels.
+                    let quiet = |t: Option<Target>| matches!(t, None | Some(Target::Fret(..) | Target::Picker(_)));
                     self.stale |= !(quiet(target) && quiet(self.hover));
+                    self.moved = true;
                     self.hover = target;
                 }
             }
@@ -337,6 +338,7 @@ impl Editor {
         match self.drag.take() {
             Some(Drag::Knob { id, .. }) => self.edits.end(id),
             Some(Drag::Strum { note: Some(note), .. }) => self.edits.shared.from_window.push(Note::Off { note }),
+            Some(Drag::Press(b)) if self.hover == Some(Target::Picker(Spot::Button(b))) => self.request = Some(b),
             _ => {}
         }
         self.stale = true;
@@ -362,8 +364,16 @@ impl Editor {
 
     /// `notches` of the wheel, positive away from the user. Returns whether it did anything.
     pub fn wheel(&mut self, x: f32, y: f32, notches: f32, fine: bool) -> bool {
-        if self.drag.is_some() || self.menu {
-            return self.menu;
+        if self.menu {
+            if self.drag.is_none() {
+                self.picker.wheel(notches);
+                self.moved = true;
+                self.hover = self.target(x, y);
+            }
+            return true;
+        }
+        if self.drag.is_some() {
+            return false;
         }
         let Some((p, _)) = cells().find(|(_, c)| inside(*c, x, y)) else { return false };
         match options(p) {
@@ -382,14 +392,97 @@ impl Editor {
         self.edits.once(id, p.normalized(next));
     }
 
-    /// Loads a preset, as its entry in the menu does.
-    pub fn load(&mut self, i: usize) {
-        for (id, v) in PRESETS[i].values() {
-            if let Some(v) = v.filter(|v| (v - self.value(id)).abs() > 1e-6) {
-                self.edits.once(id, v);
+    /// Loads a preset, as clicking its sleeve does.
+    pub fn load(&mut self, id: Id) {
+        let Some(preset) = self.picker.get(id) else { return };
+        for (i, v) in preset.values() {
+            if let Some(v) = v.filter(|v| (v - self.value(i)).abs() > 1e-6) {
+                self.edits.once(i, v);
             }
         }
-        self.preset = Some(i);
+        self.preset = Some(id);
+        self.picker.redraw();
+    }
+
+    // ---- the player's own presets ----
+
+    pub fn menu_open(&self) -> bool {
+        self.menu
+    }
+
+    fn open_menu(&mut self) {
+        self.update(Picker::refresh);
+        self.menu = true;
+    }
+
+    /// Does something that may move the presets to other places, and finds the loaded one again.
+    fn update<T>(&mut self, change: impl FnOnce(&mut Picker) -> T) -> T {
+        let old = self.preset.and_then(|id| Some((self.picker.pack(id.pack).name.clone(), self.picker.get(id)?.name.clone())));
+        let result = change(&mut self.picker);
+        self.preset = old.and_then(|(pack, name)| self.picker.named(&pack, &name));
+        self.picker.redraw();
+        self.stale = true;
+        result
+    }
+
+    /// The button that was clicked. What it needs, such as a file dialog, is up to the caller.
+    pub fn take_request(&mut self) -> Option<Button> {
+        self.request.take()
+    }
+
+    pub fn has_request(&self) -> bool {
+        self.request.is_some()
+    }
+
+    /// Where the dialogs start.
+    pub fn folder(&self) -> Option<&Path> {
+        self.picker.folder()
+    }
+
+    /// What a dialog for `button` proposes as the name.
+    pub fn proposal(&self, button: Button) -> String {
+        match button {
+            Button::Share(i) => self.picker.pack(i).name.clone(),
+            _ => self.preset.and_then(|id| self.picker.get(id)).map_or("My sound".to_string(), |p| p.name.clone()),
+        }
+    }
+
+    /// The file that Save or Share writes, called `name`.
+    pub fn file(&self, button: Button, name: &str) -> Option<String> {
+        match button {
+            Button::Share(i) => self.picker.shared(i, name),
+            _ => {
+                let mut preset = presets::capture(name, &self.edits.shared.values);
+                if preset.name.is_empty() {
+                    preset.name = "My sound".to_string();
+                }
+                Some(ghostnote_presets::write(&ghostnote_presets::File::Preset(preset), PLUGIN))
+            }
+        }
+    }
+
+    /// Writes the current sound or a pack to `path`; the file's name becomes its name.
+    pub fn save(&mut self, button: Button, path: &Path) {
+        let name = path.file_stem().unwrap_or_default().to_string_lossy();
+        let Some(text) = self.file(button, &name) else { return };
+        let saved = self.update(|p| p.save(path, &text));
+        if button == Button::Save && saved.is_some() {
+            self.preset = saved;
+        }
+    }
+
+    /// Adds a preset or pack and shows it. `None` for a file that is no text.
+    pub fn install(&mut self, text: Option<&str>) {
+        self.update(|p| match text {
+            Some(text) => p.install(text),
+            None => p.unreadable(),
+        });
+        self.menu = true;
+        self.hover = None;
+    }
+
+    fn loaded(&self) -> Option<&Preset> {
+        self.picker.get(self.preset?)
     }
 
     /// Moves a pick held over the strings: every new string or fret it reaches is played.
@@ -418,8 +511,8 @@ impl Editor {
 
     /// Advances animations and reports what has to be redrawn. Call it about 60 times a second.
     pub fn tick(&mut self) -> Changed {
+        let mut all = self.stale | self.picker.tick();
         let shared = &self.edits.shared;
-        let mut all = self.stale;
         for (i, seen) in self.seen.iter_mut().enumerate() {
             let v = shared.values.get(i);
             // The host may move parameters too (automation, a loaded project).
@@ -429,7 +522,8 @@ impl Editor {
             }
         }
         if all && self.preset.is_none() {
-            self.preset = PRESETS.iter().position(|p| p.matches(&shared.values));
+            self.preset = self.picker.matching(&shared.values);
+            self.picker.redraw();
         }
         let strings = shared.strings();
         let meter = [shared.meter[0].get(), shared.meter[1].get()];
@@ -441,7 +535,7 @@ impl Editor {
         self.meter = meter;
         self.phase = (self.phase + 0.9) % 1000.0;
         self.stale = all;
-        if all {
+        if all | std::mem::take(&mut self.moved) {
             Changed::All
         } else if moving || level || hover {
             Changed::Motion
@@ -475,12 +569,8 @@ impl Editor {
             self.knobs = Some(Knobs::new(scale, &self.fonts)?);
             self.stale = true;
         }
-        if let Some(i) = self.preset.filter(|i| self.small.as_ref().is_none_or(|(k, s, _)| (*k, *s) != (*i, scale))) {
-            self.small = covers::sleeve(&PRESETS[i].name, SMALL, scale, &self.fonts).map(|pm| (i, scale, pm));
-        }
-        if self.menu && self.sleeves.as_ref().is_none_or(|(s, _)| *s != scale) {
-            let all: Option<Vec<_>> = PRESETS.iter().map(|p| covers::sleeve(&p.name, covers::SIZE, scale, &self.fonts)).collect();
-            self.sleeves = Some((scale, all?));
+        if let Some(name) = self.loaded().map(|p| &p.name).filter(|n| self.small.as_ref().is_none_or(|(k, s, _)| (k, *s) != (n, scale))) {
+            self.small = covers::sleeve(name, SMALL, scale, &self.fonts).map(|pm| (name.clone(), scale, pm));
         }
         if self.stale {
             let mut still = self.still.take()?;
@@ -489,24 +579,28 @@ impl Editor {
             self.panels(&mut Canvas { pm: &mut still, scale, fonts: &self.fonts });
             self.still = Some(still);
             self.stale = false;
-            self.shelf = None;
+            self.backdrop = None;
         }
         if !self.menu {
-            self.shelf = None;
-        } else if self.shelf.is_none() {
-            let mut shelf = self.still.clone()?;
-            let mut c = Canvas { pm: &mut shelf, scale, fonts: &self.fonts };
+            self.backdrop = None;
+        } else if self.backdrop.is_none() {
+            let mut behind = self.still.clone()?;
+            let mut c = Canvas { pm: &mut behind, scale, fonts: &self.fonts };
             guitar::draw_strings(&mut c, &self.model(), &self.strings, self.phase, None);
-            self.draw_menu(&mut c);
-            self.shelf = Some(shelf);
+            // Everything but the header, which stays usable.
+            let top = picker::BOX[1] - 2.0;
+            c.rect(0.0, top, WIDTH, HEIGHT - top, Ink(0, 0, 0, 0.5));
+            self.backdrop = Some(behind);
         }
         let mut frame = self.frame.take()?;
-        frame.data_mut().copy_from_slice(self.shelf.as_ref().or(self.still.as_ref())?.data());
+        frame.data_mut().copy_from_slice(self.backdrop.as_ref().or(self.still.as_ref())?.data());
         let mut c = Canvas { pm: &mut frame, scale, fonts: &self.fonts };
         if self.menu {
-            if let Some(Target::Preset(i)) = self.hover {
-                self.sleeve(&mut c, i, true);
-            }
+            let hover = match self.hover {
+                Some(Target::Picker(spot)) => Some(spot),
+                _ => None,
+            };
+            self.picker.draw(&mut c, self.preset, hover, matches!(self.drag, Some(Drag::Scroll { .. })))?;
         } else {
             let hover = match self.hover {
                 Some(Target::Fret(s, f)) => Some((s, f)),
@@ -574,14 +668,15 @@ impl Editor {
             c.line(cx + s, cy, cx - s, cy + 4.5, 1.6, ink);
         }
         let mid = x + w * 0.5;
-        match self.preset {
-            Some(i) => {
-                let edited = !PRESETS[i].matches(&self.edits.shared.values);
-                let name = if edited { format!("{} (edited)", PRESETS[i].name) } else { PRESETS[i].name.to_string() };
+        match self.loaded() {
+            Some(preset) => {
+                let edited = !preset.matches(&self.edits.shared.values);
+                let name = if edited { format!("{} (edited)", preset.name) } else { preset.name.clone() };
+                let name = c.shorten(12.5, true, &name, w - 56.0 - SMALL - 17.0);
                 // The sleeve and the name are centred together.
                 let left = mid - (SMALL + 9.0 + c.width(12.5, true, &name)) * 0.5;
                 if let Some((_, _, pm)) = &self.small {
-                    c.picture(pm, left, y + (h - SMALL) * 0.5);
+                    c.copy(pm, left, y + (h - SMALL) * 0.5);
                 }
                 c.text(left + SMALL + 9.0, y + h * 0.5, 12.5, true, Align::Left, theme::TEXT_HI, &name);
             }
@@ -659,48 +754,6 @@ impl Editor {
             hardware::lights(c, x, y, w, ((db + 54.0) / 54.0).clamp(0.0, 1.0), db > -1.0);
         }
     }
-
-    fn draw_menu(&self, c: &mut Canvas) {
-        let [x, y, w, h] = MENU;
-        // Only what is left of the window around the menu, which hides the rest.
-        let shade = Ink(0, 0, 0, 0.5);
-        c.rect(0.0, y - 2.0, x, HEIGHT, shade);
-        c.rect(x + w, y - 2.0, WIDTH - x - w, HEIGHT, shade);
-        c.rect(x, y + h, w, HEIGHT - y - h, shade);
-        c.rect(x, y, w, h, Ink::hex(0x1a1a1a));
-        c.outline(x + 0.5, y + 0.5, w - 1.0, h - 1.0, 0.0, 1.0, Ink(255, 255, 255, 0.14));
-        let mark = hardware::ghost(c, x + 24.0, y + 23.0, 17.0, theme::TEXT_HI);
-        let name = c.text(x + 24.0 + mark + 8.0, y + 23.5, 14.0, true, Align::Left, theme::TEXT_HI, "Ghostnote");
-        let count = format!("{} presets", PRESETS.len());
-        c.text(x + 24.0 + mark + 8.0 + name + 9.0, y + 24.0, 11.0, false, Align::Left, theme::TEXT_SUB, &count);
-        c.rect(x + 24.0, y + PACK_H, w - 48.0, 1.0, Ink(255, 255, 255, 0.1));
-        for (shelf, nth, title) in [(0, 0, "Electric"), (1, 3, "Bass"), (2, 0, "Acoustic")] {
-            let col = (w - 26.0) / SHELF as f32;
-            c.text(x + 24.0 + col * nth as f32, y + PACK_H + 15.0 + SHELF_H * shelf as f32, 11.0, true, Align::Left, theme::TEXT_SUB, title);
-        }
-        for i in 0..PRESETS.len() {
-            self.sleeve(c, i, false);
-        }
-    }
-
-    /// A preset in the menu.
-    fn sleeve(&self, c: &mut Canvas, i: usize, hot: bool) {
-        let Some(pm) = self.sleeves.as_ref().and_then(|(_, all)| all.get(i)) else { return };
-        let [x, y, ..] = menu_box(i);
-        let now = self.preset == Some(i);
-        // The one that is loaded is half out of its sleeve, the one under the mouse a little.
-        let out = if now { 15.0 } else if hot { 7.0 } else { 0.0 };
-        if out > 0.0 {
-            let mid = covers::SIZE * 0.5;
-            covers::record(c, x + mid + out, y + mid, covers::accent(&PRESETS[i].name));
-        }
-        c.rect(x + 1.0, y + 2.0, covers::SIZE + 1.0, covers::SIZE + 1.5, Ink(0, 0, 0, 0.45));
-        c.picture(pm, x, y);
-        if hot || now {
-            let ink = Ink(255, 255, 255, if hot { 0.95 } else { 0.6 });
-            c.outline(x - 0.5, y - 0.5, covers::SIZE + 1.0, covers::SIZE + 1.0, 0.0, 1.5, ink);
-        }
-    }
 }
 
 #[cfg(test)]
@@ -720,15 +773,65 @@ mod tests {
         }
     }
 
+    fn editor() -> Editor {
+        let shared = std::sync::Arc::new(crate::shared::Shared::new());
+        Editor::new(Edits { shared, handler: Default::default() }, Fonts::embedded(), None)
+    }
+
     #[test]
-    fn the_preset_menu_holds_every_preset() {
-        for i in 0..PRESETS.len() {
-            let [x, y, w, h] = menu_box(i);
-            assert!(x >= MENU[0] && x + w <= MENU[0] + MENU[2], "{}", PRESETS[i].name);
-            assert!(y + h <= MENU[1] + MENU[3], "{}", PRESETS[i].name);
-            for j in 0..i {
-                assert_ne!(menu_box(j), [x, y, w, h]);
-            }
+    fn a_button_asks_once_and_only_if_released_on_it() {
+        let mut e = editor();
+        e.mouse_down(520.0, 24.0);
+        e.mouse_up();
+        assert!(e.menu_open());
+        let at = (0..WIDTH as i32).map(|x| (x as f32, picker::BOX[1] + 20.0));
+        let (x, y) = at.into_iter().find(|(x, y)| e.target(*x, *y) == Some(Target::Picker(Spot::Button(Button::Save)))).expect("a button");
+        e.mouse_down(x, y);
+        e.mouse_move(x, y + 100.0, false);
+        e.mouse_up();
+        assert_eq!(e.take_request(), None);
+        e.mouse_down(x, y);
+        e.mouse_up();
+        assert_eq!((e.take_request(), e.take_request()), (Some(Button::Save), None));
+    }
+
+    #[test]
+    fn the_mouse_and_the_wheel_redraw_the_picker() {
+        let mut e = editor();
+        e.mouse_down(520.0, 24.0);
+        e.mouse_up();
+        for i in 0..20 {
+            e.install(Some(&e.file(Button::Save, &format!("Sound {i}")).expect("a file")));
         }
+        let settle = |e: &mut Editor| {
+            e.tick();
+            e.render(1.0);
+            assert_eq!(e.tick(), Changed::Nothing);
+        };
+        settle(&mut e);
+        e.wheel(500.0, 300.0, 2.0, false);
+        assert_eq!(e.tick(), Changed::All);
+        settle(&mut e);
+        e.mouse_move(90.0, 200.0, false);
+        assert_eq!(e.tick(), Changed::All);
+    }
+
+    #[test]
+    fn a_saved_sound_can_be_loaded_again() {
+        let mut e = editor();
+        e.edits.once(P::Tone as usize, 0.123);
+        let text = e.file(Button::Save, "Mine").expect("a file");
+        e.install(Some(&text));
+        let id = Id { pack: 1, nth: 0 };
+        e.edits.once(P::Tone as usize, 0.9);
+        e.load(id);
+        assert!((e.value(P::Tone as usize) - 0.123).abs() < 1e-4);
+        assert_eq!(e.loaded().map(|p| p.name.as_str()), Some("Mine"));
+        // Installing something that sorts before it doesn't change what is loaded.
+        e.install(Some(&e.file(Button::Save, "Another").expect("a file")));
+        assert_eq!(e.loaded().map(|p| p.name.as_str()), Some("Mine"));
+        e.install(None);
+        e.install(Some("{}"));
+        assert!(e.render(1.0).is_some());
     }
 }

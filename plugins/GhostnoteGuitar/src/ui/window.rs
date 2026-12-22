@@ -22,15 +22,20 @@ use windows_sys::Win32::UI::HiDpi::{GetDpiForSystem, GetDpiForWindow};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, ReleaseCapture, SetCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_SHIFT,
 };
+use windows_sys::Win32::UI::Shell::{DragAcceptFiles, HDROP};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use super::guitar;
 use super::paint::Fonts;
-use super::{Changed, Editor, HEIGHT, WIDTH};
+use super::picker::Button;
+use super::{Changed, Editor, HEIGHT, WIDTH, dialogs};
 use crate::edits::Edits;
+use crate::presets;
 
 const CLASS_NAME: &str = "GhostnoteGuitarEditor";
 const WM_MOUSELEAVE: u32 = 0x02A3;
+/// Posted to ourselves when a button was clicked that opens a dialog.
+const WM_REQUEST: u32 = WM_APP + 1;
 const TIMER: usize = 1;
 
 struct Content {
@@ -97,7 +102,7 @@ fn scaled(scale: f32) -> (i32, i32) {
 
 impl EditorView {
     pub fn new(edits: Edits) -> Option<Self> {
-        let editor = Editor::new(edits, Fonts::system());
+        let editor = Editor::new(edits, Fonts::system(), presets::folder().as_deref());
         let size = scaled(unsafe { GetDpiForSystem() }.max(96) as f32 / 96.0);
         Some(Self {
             content: Rc::new(RefCell::new(Content { editor, pixels: Vec::new(), size })),
@@ -168,7 +173,10 @@ impl IPlugViewTrait for EditorView {
             return kResultFalse;
         }
         self.hwnd.set(hwnd);
-        unsafe { SetTimer(hwnd, TIMER, 16, None) };
+        unsafe {
+            SetTimer(hwnd, TIMER, 16, None);
+            DragAcceptFiles(hwnd, 1);
+        }
         kResultOk
     }
 
@@ -320,6 +328,14 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM, content: &SharedContent)
     // first is done; those are left to Windows.
     let mut c = content.try_borrow_mut().ok()?;
     match msg {
+        WM_REQUEST => {
+            drop(c);
+            answer(hwnd, content);
+        }
+        WM_DROPFILES => {
+            drop(c);
+            install(content, &dialogs::dropped(wp as HDROP));
+        }
         WM_PAINT => c.paint(hwnd),
         WM_ERASEBKGND => return Some(1),
         WM_TIMER => {
@@ -354,8 +370,14 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM, content: &SharedContent)
         }
         WM_LBUTTONUP => {
             c.editor.mouse_up();
+            let asked = c.editor.has_request();
             drop(c);
-            unsafe { ReleaseCapture() };
+            unsafe {
+                ReleaseCapture();
+                if asked {
+                    PostMessageW(hwnd, WM_REQUEST, 0, 0);
+                }
+            }
         }
         // Another window took the mouse in the middle of a drag.
         WM_CAPTURECHANGED => c.editor.mouse_up(),
@@ -373,6 +395,38 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM, content: &SharedContent)
         _ => return None,
     }
     Some(0)
+}
+
+/// Does what a button of the preset picker asked for.
+fn answer(hwnd: HWND, content: &SharedContent) {
+    let Ok(mut c) = content.try_borrow_mut() else { return };
+    let (Some(button), Some(folder)) = (c.editor.take_request(), c.editor.folder().map(|f| f.to_path_buf())) else { return };
+    let name = c.editor.proposal(button);
+    drop(c);
+    // The dialogs can only start in a folder that exists.
+    let _ = std::fs::create_dir_all(&folder);
+    match button {
+        Button::Folder => dialogs::show(hwnd, &folder),
+        Button::Install => install(content, &dialogs::open(hwnd, &folder)),
+        Button::Save | Button::Share(_) => {
+            // A pack is shared to give it away, so it doesn't start among the player's own.
+            let share = button != Button::Save;
+            let start = if share { folder.ancestors().nth(3).unwrap_or(&folder) } else { &folder };
+            let Some(path) = dialogs::save(hwnd, start, &name, share) else { return };
+            if let Ok(mut c) = content.try_borrow_mut() {
+                c.editor.save(button, &path);
+            }
+        }
+    }
+}
+
+fn install(content: &SharedContent, files: &[std::path::PathBuf]) {
+    for file in files {
+        let text = ghostnote_presets::library::open(file).ok();
+        if let Ok(mut c) = content.try_borrow_mut() {
+            c.editor.install(text.as_deref());
+        }
+    }
 }
 
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {

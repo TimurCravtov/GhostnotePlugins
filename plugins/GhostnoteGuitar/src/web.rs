@@ -18,6 +18,7 @@ use crate::phrases::{BEATS, BPM, phrase};
 use crate::presets::PRESETS;
 use crate::shared::Shared;
 use crate::ui::paint::Fonts;
+use crate::ui::picker::{Button, Id};
 use crate::ui::{Changed, Editor, HEIGHT, WIDTH};
 
 const BLOCK: usize = 1024;
@@ -120,14 +121,17 @@ pub struct Window {
     params: [f32; COUNT],
     view: [f32; VIEW],
     phrase: Vec<f32>,
+    /// Text going to the page or coming from it.
+    text: Vec<u8>,
+    asked: Button,
 }
 
 #[unsafe(no_mangle)]
 extern "C" fn window_new() -> *mut Window {
     let shared = Arc::new(Shared::new());
     PRESETS[0].apply(&shared.values);
-    let editor = Editor::new(Edits { shared: Arc::clone(&shared), handler: Arc::default() }, Fonts::embedded());
-    Box::into_raw(Box::new(Window { shared, editor, params: [0.0; COUNT], view: [0.0; VIEW], phrase: Vec::new() }))
+    let editor = Editor::new(Edits { shared: Arc::clone(&shared), handler: Arc::default() }, Fonts::embedded(), None);
+    Box::into_raw(Box::new(Window { shared, editor, params: [0.0; COUNT], view: [0.0; VIEW], phrase: Vec::new(), text: Vec::new(), asked: Button::Save }))
 }
 
 fn window(w: *mut Window) -> &'static mut Window {
@@ -193,6 +197,67 @@ extern "C" fn window_leave(w: *mut Window) {
     window(w).editor.mouse_leave();
 }
 
+/// Scrolls the open preset picker. Returns false, for the page to scroll, if it isn't open.
+#[unsafe(no_mangle)]
+extern "C" fn window_wheel(w: *mut Window, x: f32, y: f32, notches: f32) -> bool {
+    let e = &mut window(w).editor;
+    e.menu_open() && e.wheel(x, y, notches, false)
+}
+
+/// What a button in the window asks the page for: 0 nothing, 1 a name to save the sound under, 2 a
+/// file to install, 3 a name to share a pack under. The proposed name is in `window_text`.
+#[unsafe(no_mangle)]
+extern "C" fn window_request(w: *mut Window) -> i32 {
+    let w = window(w);
+    let Some(button) = w.editor.take_request() else { return 0 };
+    w.asked = button;
+    w.text = w.editor.proposal(button).into_bytes();
+    match button {
+        Button::Save => 1,
+        Button::Install => 2,
+        Button::Share(_) => 3,
+        Button::Folder => 0,
+    }
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn window_text(w: *mut Window) -> *const u8 {
+    window(w).text.as_ptr()
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn window_text_len(w: *mut Window) -> usize {
+    window(w).text.len()
+}
+
+/// Makes room for `len` bytes of text from the page.
+#[unsafe(no_mangle)]
+extern "C" fn window_text_new(w: *mut Window, len: usize) -> *mut u8 {
+    let w = window(w);
+    w.text = vec![0; len.min(ghostnote_presets::MAX_BYTES + 1)];
+    w.text.as_mut_ptr()
+}
+
+/// Takes the name in the text and leaves the file there. A saved sound also appears in the window.
+#[unsafe(no_mangle)]
+extern "C" fn window_save(w: *mut Window) {
+    let w = window(w);
+    let name = String::from_utf8_lossy(&w.text).into_owned();
+    let file = w.editor.file(w.asked, &name).unwrap_or_default();
+    if w.asked == Button::Save {
+        w.editor.install(Some(&file));
+    }
+    w.text = file.into_bytes();
+}
+
+/// Installs the file in the text.
+#[unsafe(no_mangle)]
+extern "C" fn window_install(w: *mut Window) {
+    let w = window(w);
+    let text = std::mem::take(&mut w.text);
+    w.editor.install(std::str::from_utf8(&text).ok());
+}
+
 /// The current values, `param_count` of them. The page sends the ones that changed to the sound.
 #[unsafe(no_mangle)]
 extern "C" fn window_params(w: *mut Window) -> *const f32 {
@@ -224,9 +289,7 @@ fn preset_list() -> &'static str {
 
 #[unsafe(no_mangle)]
 extern "C" fn window_load(w: *mut Window, preset: usize) {
-    if preset < PRESETS.len() {
-        window(w).editor.load(preset);
-    }
+    window(w).editor.load(Id { pack: 0, nth: preset });
 }
 
 /// The preset that is loaded and unchanged, or -1.

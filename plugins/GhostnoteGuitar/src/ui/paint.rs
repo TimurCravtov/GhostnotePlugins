@@ -192,10 +192,37 @@ impl Canvas<'_> {
         }
     }
 
-    /// Copies a picture that was drawn at this scale, its top left corner at `x`, `y`.
-    pub fn picture(&mut self, pm: &Pixmap, x: f32, y: f32) {
+    /// Copies an opaque picture that was drawn at this scale, its top left corner at `x`, `y`.
+    pub fn copy(&mut self, from: &Pixmap, x: f32, y: f32) {
         let at = |v: f32| (v * self.scale).round() as i32;
-        self.pm.draw_pixmap(at(x), at(y), pm.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
+        let (x, y) = (at(x), at(y));
+        let (w, h) = (self.pm.width() as i32, self.pm.height() as i32);
+        let (fw, fh) = (from.width() as i32, from.height() as i32);
+        let (left, right) = (x.max(0), (x + fw).min(w));
+        if left >= right {
+            return;
+        }
+        let len = (right - left) as usize;
+        for row in y.max(0)..(y + fh).min(h) {
+            let src = ((row - y) * fw + left - x) as usize;
+            let dst = (row * w + left) as usize;
+            self.pm.pixels_mut()[dst..dst + len].copy_from_slice(&from.pixels()[src..src + len]);
+        }
+    }
+
+    /// `text`, or its beginning if it is wider than `room`.
+    pub fn shorten(&self, size: f32, bold: bool, text: &str, room: f32) -> String {
+        if self.width(size, bold, text) <= room {
+            return text.to_string();
+        }
+        let mut short: String = text.to_string();
+        while short.pop().is_some() {
+            let cut = format!("{}...", short.trim_end());
+            if self.width(size, bold, &cut) <= room {
+                return cut;
+            }
+        }
+        String::new()
     }
 
     /// How wide `text` would be.

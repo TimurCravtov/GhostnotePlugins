@@ -197,8 +197,71 @@ class Demo {
       this.x.window_down(this.w, x, y, double);
     });
     c.addEventListener("pointermove", (e) => this.x?.window_move(this.w, ...at(e), e.shiftKey));
-    for (const end of ["pointerup", "pointercancel"]) c.addEventListener(end, () => this.x?.window_up(this.w));
+    c.addEventListener("pointercancel", () => this.x?.window_up(this.w));
+    c.addEventListener("pointerup", () => {
+      if (!this.x) return;
+      this.x.window_up(this.w);
+      this.answer();
+    });
+    c.addEventListener("wheel", (e) => {
+      if (!this.x) return;
+      const box = c.getBoundingClientRect();
+      const k = this.x.window_width() / box.width;
+      // Lines or pages in some browsers, else pixels.
+      const notches = -e.deltaY / (e.deltaMode === 1 ? 3 : e.deltaMode === 2 ? 1 : 100);
+      if (this.x.window_wheel(this.w, (e.clientX - box.left) * k, (e.clientY - box.top) * k, notches)) e.preventDefault();
+    }, { passive: false });
+    c.addEventListener("dragover", (e) => {
+      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    });
+    c.addEventListener("drop", (e) => {
+      if (!e.dataTransfer?.files.length || !this.x) return;
+      e.preventDefault();
+      this.install(e.dataTransfer.files);
+    });
     c.addEventListener("pointerleave", () => this.x?.window_leave(this.w));
+  }
+
+  // ---- presets: the plugin opens file dialogs here, the page has to do it with a browser's means ----
+
+  private get text() {
+    const at = this.x.window_text(this.w);
+    return new Uint8Array(this.x.memory.buffer, at, this.x.window_text_len(this.w)).slice();
+  }
+
+  private set text(bytes: Uint8Array) {
+    const at = this.x.window_text_new(this.w, bytes.length);
+    const room = this.x.window_text_len(this.w);
+    new Uint8Array(this.x.memory.buffer, at, room).set(bytes.subarray(0, room));
+  }
+
+  /** Does what a button in the window asked for. */
+  private answer() {
+    const what = this.x.window_request(this.w);
+    if (what === 2) {
+      const input = Object.assign(document.createElement("input"), { type: "file", accept: ".gnpreset,.gnpack", multiple: true });
+      input.addEventListener("change", () => this.install(input.files!));
+      input.click();
+    } else if (what === 1 || what === 3) {
+      const proposal = new TextDecoder().decode(this.text);
+      const name = prompt(what === 1 ? "Name of this sound" : "Name of the pack", proposal)?.trim();
+      if (!name) return;
+      this.text = new TextEncoder().encode(name);
+      this.x.window_save(this.w);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([this.text], { type: "application/json" }));
+      link.download = name.replace(/[<>:"/\\|?*]/g, "-") + (what === 1 ? ".gnpreset" : ".gnpack");
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+    }
+  }
+
+  private async install(files: FileList) {
+    for (const file of [...files]) {
+      // The plugin refuses anything longer; no need to read it all.
+      this.text = new Uint8Array(await file.slice(0, 5_000_000).arrayBuffer());
+      this.x.window_install(this.w);
+    }
   }
 
   /** The computer keyboard as a piano, while the demo has the focus. */

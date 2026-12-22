@@ -37,7 +37,7 @@ fn main() {
         shared.meter[0].set(0.3);
         shared.meter[1].set(0.22);
         let fonts = Fonts::embedded();
-        let mut editor = Editor::new(Edits { shared, handler: Arc::<HandlerSlot>::default() }, fonts);
+        let mut editor = Editor::new(Edits { shared, handler: Arc::<HandlerSlot>::default() }, fonts, None);
         if menu {
             editor.mouse_down(520.0, 24.0);
             editor.mouse_up();

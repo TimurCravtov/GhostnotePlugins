@@ -1,0 +1,9 @@
+/target
+/build
+/dist
+/dist-plugins
+node_modules
+.astro
+.DS_Store
+*.vst3
+/site/public/demo/*.wasm

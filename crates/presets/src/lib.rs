@@ -4,6 +4,8 @@
 //! any other. Files come from strangers, so everything read here is checked and limited; what the
 //! values mean is up to the plugin.
 
+pub mod library;
+
 use std::fmt;
 
 use serde_json::{Map, Number, Value as Json, json};
@@ -197,9 +199,12 @@ fn number(n: f64) -> Json {
     if n.fract() == 0.0 && n.abs() < 1e15 { json!(n as i64) } else { Number::from_f64(n).map_or(json!(0), Json::Number) }
 }
 
-/// A text for people, made safe to show on one line.
 fn label(json: &Map<String, Json>, key: &str) -> String {
-    let text = json.get(key).and_then(Json::as_str).unwrap_or("");
+    clean(json.get(key).and_then(Json::as_str).unwrap_or(""))
+}
+
+/// A name as it is shown: one line, not too long.
+pub fn clean(text: &str) -> String {
     let words: Vec<_> = text.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| !w.is_empty()).collect();
     words.join(" ").chars().take(MAX_NAME).collect::<String>().trim_end().to_string()
 }

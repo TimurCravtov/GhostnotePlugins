@@ -1,0 +1,12 @@
+{
+  "slug": "orchestra",
+  "name": "Ghostnote Orchestra",
+  "crate": "ghostnote-orchestra",
+  "bundleId": "io.github.timurcravtov.ghostnote.orchestra",
+  "kind": "Instrument",
+  "formats": ["VST3"],
+  "tagline": "A symphony orchestra without samples",
+  "summary": "46 instruments and four ensembles: strings, woodwinds, brass, percussion, harp, keys and choir, with seven articulations, a stage and a hall. Every sound is calculated.",
+  "window": ["windows"],
+  "cover": "tutti"
+}

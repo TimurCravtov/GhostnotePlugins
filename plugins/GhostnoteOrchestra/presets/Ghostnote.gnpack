@@ -1,0 +1,329 @@
+{
+  "format": "ghostnote-pack",
+  "version": 1,
+  "plugin": "ghostnote-orchestra",
+  "name": "Ghostnote",
+  "author": "Ghostnote",
+  "presets": [
+    {
+      "name": "Violins",
+      "category": "Strings",
+      "values": {
+        "Instrument": "Violins"
+      }
+    },
+    {
+      "name": "Warm Cellos",
+      "category": "Strings",
+      "values": {
+        "Instrument": "Cellos",
+        "Attack": 130,
+        "High": -3
+      }
+    },
+    {
+      "name": "Muted Violins",
+      "category": "Strings",
+      "values": {
+        "Instrument": "Violins",
+        "Articulation": "Muted",
+        "Attack": 150,
+        "Reverb Mix": 45
+      }
+    },
+    {
+      "name": "Violin Solo",
+      "category": "Strings",
+      "values": {
+        "Instrument": "Solo Violin",
+        "Play Mode": "Legato",
+        "Glide": 55,
+        "Distance": 20
+      }
+    },
+    {
+      "name": "Cello Solo",
+      "category": "Strings",
+      "values": {
+        "Instrument": "Solo Cello",
+        "Play Mode": "Legato",
+        "Glide": 65,
+        "Distance": 20
+      }
+    },
+    {
+      "name": "Bass Section",
+      "category": "Strings",
+      "values": {
+        "Instrument": "Double Basses"
+      }
+    },
+    {
+      "name": "Flute Solo",
+      "category": "Woodwinds",
+      "values": {
+        "Instrument": "Flute",
+        "Play Mode": "Legato",
+        "Glide": 25,
+        "Distance": 25
+      }
+    },
+    {
+      "name": "Oboe Solo",
+      "category": "Woodwinds",
+      "values": {
+        "Instrument": "Oboe",
+        "Play Mode": "Legato",
+        "Glide": 25,
+        "Distance": 25
+      }
+    },
+    {
+      "name": "Clarinet Solo",
+      "category": "Woodwinds",
+      "values": {
+        "Instrument": "Clarinet",
+        "Play Mode": "Legato",
+        "Glide": 25,
+        "Distance": 25
+      }
+    },
+    {
+      "name": "Bassoon Staccato",
+      "category": "Woodwinds",
+      "values": {
+        "Instrument": "Bassoon",
+        "Articulation": "Short"
+      }
+    },
+    {
+      "name": "Trumpet Solo",
+      "category": "Brass",
+      "values": {
+        "Instrument": "Trumpet",
+        "Vibrato": 140,
+        "Play Mode": "Legato",
+        "Glide": 20,
+        "Distance": 30
+      }
+    },
+    {
+      "name": "Trumpet with Mute",
+      "category": "Brass",
+      "values": {
+        "Instrument": "Trumpet",
+        "Articulation": "Muted"
+      }
+    },
+    {
+      "name": "Noble Horns",
+      "category": "Brass",
+      "values": {
+        "Instrument": "Horns",
+        "Attack": 125,
+        "Release": 140,
+        "Reverb Mix": 50
+      }
+    },
+    {
+      "name": "Timpani",
+      "category": "Percussion",
+      "values": {
+        "Instrument": "Timpani"
+      }
+    },
+    {
+      "name": "Timpani Roll",
+      "category": "Percussion",
+      "values": {
+        "Instrument": "Timpani",
+        "Articulation": "Swell",
+        "Tremolo Rate": 15,
+        "Mallet Hardness": 35
+      }
+    },
+    {
+      "name": "Cymbal Swell",
+      "category": "Percussion",
+      "values": {
+        "Instrument": "Suspended Cymbal",
+        "Articulation": "Swell",
+        "Tremolo Rate": 17,
+        "Mallet Hardness": 40
+      }
+    },
+    {
+      "name": "Cinematic Drum",
+      "category": "Percussion",
+      "values": {
+        "Instrument": "Bass Drum",
+        "Ring": 170,
+        "Reverb Mix": 60,
+        "Reverb Size": 80,
+        "Low": 4
+      }
+    },
+    {
+      "name": "Snare Roll",
+      "category": "Percussion",
+      "values": {
+        "Instrument": "Snare Drum",
+        "Articulation": "Tremolo",
+        "Tremolo Rate": 22
+      }
+    },
+    {
+      "name": "Marimba",
+      "category": "Percussion",
+      "values": {
+        "Instrument": "Marimba",
+        "Distance": 30
+      }
+    },
+    {
+      "name": "Vibraphone",
+      "category": "Percussion",
+      "values": {
+        "Instrument": "Vibraphone",
+        "Distance": 30
+      }
+    },
+    {
+      "name": "Glockenspiel",
+      "category": "Percussion",
+      "values": {
+        "Instrument": "Glockenspiel"
+      }
+    },
+    {
+      "name": "Harp",
+      "category": "Keys",
+      "values": {
+        "Instrument": "Harp",
+        "Distance": 30
+      }
+    },
+    {
+      "name": "Celesta",
+      "category": "Keys",
+      "values": {
+        "Instrument": "Celesta",
+        "Reverb Mix": 45
+      }
+    },
+    {
+      "name": "Concert Grand",
+      "category": "Keys",
+      "values": {
+        "Instrument": "Piano",
+        "Seating": 20,
+        "Distance": 15,
+        "Reverb Mix": 25
+      }
+    },
+    {
+      "name": "Women's Choir",
+      "category": "Keys",
+      "values": {
+        "Instrument": "Choir Women",
+        "Reverb Mix": 50,
+        "Reverb Size": 75
+      }
+    },
+    {
+      "name": "Cathedral Organ",
+      "category": "Keys",
+      "values": {
+        "Instrument": "Organ",
+        "Reverb Mix": 60,
+        "Reverb Size": 95
+      }
+    },
+    {
+      "name": "Spiccato Strings",
+      "category": "Ensembles",
+      "values": {
+        "Instrument": "Full Strings",
+        "Articulation": "Short",
+        "Attack": 60,
+        "Release": 70
+      }
+    },
+    {
+      "name": "Pizzicato",
+      "category": "Ensembles",
+      "values": {
+        "Instrument": "Full Strings",
+        "Articulation": "Pizzicato"
+      }
+    },
+    {
+      "name": "Tremolo Tension",
+      "category": "Ensembles",
+      "values": {
+        "Instrument": "Full Strings",
+        "Articulation": "Tremolo",
+        "Looseness": 70
+      }
+    },
+    {
+      "name": "Heavy Brass",
+      "category": "Ensembles",
+      "values": {
+        "Instrument": "Full Brass",
+        "Articulation": "Accent",
+        "Dynamics": 65,
+        "Low": 2
+      }
+    },
+    {
+      "name": "Brass Swell",
+      "category": "Ensembles",
+      "values": {
+        "Instrument": "Full Brass",
+        "Articulation": "Swell",
+        "Release": 150
+      }
+    },
+    {
+      "name": "Full Strings",
+      "category": "Ensembles",
+      "values": {
+        "Instrument": "Full Strings"
+      }
+    },
+    {
+      "name": "Woodwind Choir",
+      "category": "Ensembles",
+      "values": {
+        "Instrument": "Full Winds"
+      }
+    },
+    {
+      "name": "Brass Section",
+      "category": "Ensembles",
+      "values": {
+        "Instrument": "Full Brass"
+      }
+    },
+    {
+      "name": "Tutti",
+      "category": "Ensembles",
+      "values": {
+        "Instrument": "Tutti",
+        "Dynamics": 60
+      }
+    },
+    {
+      "name": "Orchestral Hits",
+      "category": "Ensembles",
+      "values": {
+        "Instrument": "Tutti",
+        "Articulation": "Short",
+        "Dynamics": 80,
+        "Attack": 50,
+        "Reverb Mix": 50
+      }
+    }
+  ]
+}

@@ -9,6 +9,7 @@ other DAW that loads VST3.
 | --- | --- | --- | --- |
 | [**Ghostnote Guitar**](plugins/GhostnoteGuitar) | Seven modelled guitars and basses with amp, cabinets and effects | [In the browser](https://plugins.ghostnotedaw.com/plugins/guitar/) | [Releases](https://github.com/TimurCravtov/GhostnotePlugins/releases) |
 | [**Ghostnote Synth**](plugins/GhostnoteSynth) | A wavetable synthesizer for dubstep, with a lane that draws the wobble | [In the browser](https://plugins.ghostnotedaw.com/plugins/synth/) | [Releases](https://github.com/TimurCravtov/GhostnotePlugins/releases) |
+| [**Ghostnote Orchestra**](plugins/GhostnoteOrchestra) | A symphony orchestra of 46 instruments and four ensembles, without samples | [In the browser](https://plugins.ghostnotedaw.com/plugins/orchestra/) | [Releases](https://github.com/TimurCravtov/GhostnotePlugins/releases) |
 
 ![Ghostnote Guitar](plugins/GhostnoteGuitar/page/cover.png)
 

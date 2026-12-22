@@ -252,9 +252,9 @@ extern "C" fn window_phrase(w: *mut Window) -> *const f32 {
     let w = window(w);
     let values = &w.shared.values;
     let (group, name) = match PRESETS.iter().find(|p| p.matches(values)) {
-        Some(p) => (p.group, p.name),
+        Some(p) => (p.group.as_str(), p.name.as_str()),
         // An edited sound: what its guitar would play.
-        None => (PRESETS.iter().find(|p| p.guitar() == values.choice(P::Guitar)).map_or("", |p| p.group), ""),
+        None => (PRESETS.iter().find(|p| p.guitar() == values.choice(P::Guitar)).map_or("", |p| &p.group), ""),
     };
     let beat = 60.0 / BPM;
     w.phrase.clear();

@@ -11,6 +11,7 @@ description = "Ghostnote Guitar: a VST3 instrument that models electric, acousti
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+ghostnote-presets.workspace = true
 tiny-skia.workspace = true
 ab_glyph.workspace = true
 

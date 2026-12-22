@@ -1,0 +1,447 @@
+{
+  "format": "ghostnote-pack",
+  "version": 1,
+  "plugin": "ghostnote-guitar",
+  "name": "Ghostnote",
+  "author": "Ghostnote",
+  "presets": [
+    {
+      "name": "Clean Chime",
+      "category": "Electric",
+      "values": {
+        "Guitar": "Single-coil",
+        "Pickup": 50,
+        "Tone": 90,
+        "Amp": "Clean",
+        "Amp Gain": 35,
+        "Amp Treble": 60,
+        "Amp Presence": 60,
+        "Cabinet": "1x12",
+        "Release": 420,
+        "Chorus": 20,
+        "Reverb Mix": 22
+      }
+    },
+    {
+      "name": "Funk Snap",
+      "category": "Electric",
+      "values": {
+        "Guitar": "Single-coil",
+        "Pickup": 30,
+        "Tone": 100,
+        "Pick Position": 9,
+        "Pick Hardness": 85,
+        "Pick Noise": 55,
+        "Amp": "Clean",
+        "Amp Gain": 25,
+        "Amp Bass": 35,
+        "Amp Treble": 62,
+        "Compressor": 60,
+        "Release": 45,
+        "Strum": 5,
+        "Strum Direction": "Both",
+        "Reverb Mix": 8,
+        "Reverb Size": 25,
+        "Amp Level": 1
+      }
+    },
+    {
+      "name": "Blues Edge",
+      "category": "Electric",
+      "values": {
+        "Guitar": "Single-coil",
+        "Pickup": 100,
+        "Tone": 75,
+        "Pick Hardness": 60,
+        "Amp": "Crunch",
+        "Amp Gain": 18,
+        "Amp Mid": 60,
+        "Cabinet": "1x12",
+        "Vibrato Depth": 10,
+        "Release": 220,
+        "Reverb Mix": 20,
+        "Amp Level": -1.5
+      }
+    },
+    {
+      "name": "Crunch Rhythm",
+      "category": "Electric",
+      "values": {
+        "Guitar": "Humbucker",
+        "Pickup": 10,
+        "Tone": 95,
+        "Pick Hardness": 80,
+        "Amp": "Crunch",
+        "Amp Gain": 55,
+        "Amp Mid": 60,
+        "Cabinet": "4x12",
+        "Double Track": "On",
+        "Width": 85,
+        "Release": 70,
+        "Strum": 6,
+        "Resonance": 0,
+        "Reverb Mix": 7,
+        "Reverb Size": 30,
+        "Amp Level": -2.5
+      }
+    },
+    {
+      "name": "Metal Chug",
+      "category": "Electric",
+      "values": {
+        "Guitar": "Humbucker",
+        "Pickup": 0,
+        "Tone": 100,
+        "Pick Position": 8,
+        "Pick Hardness": 95,
+        "Pick Noise": 50,
+        "Soft Notes Palm Muted": "On",
+        "Amp": "Lead",
+        "Amp Gain": 45,
+        "Amp Bass": 60,
+        "Amp Mid": 42,
+        "Amp Treble": 60,
+        "Amp Presence": 62,
+        "Cabinet": "4x12",
+        "Double Track": "On",
+        "Width": 100,
+        "Release": 40,
+        "Strum": 2,
+        "Resonance": 0,
+        "Reverb Mix": 0,
+        "Amp Level": 1
+      }
+    },
+    {
+      "name": "Singing Lead",
+      "category": "Electric",
+      "values": {
+        "Guitar": "Humbucker",
+        "Pickup": 85,
+        "Tone": 80,
+        "Sustain": 85,
+        "Play Mode": "Solo",
+        "Glide": 35,
+        "Vibrato Depth": 22,
+        "Vibrato Rate": 5.4,
+        "Amp": "Lead",
+        "Amp Gain": 60,
+        "Amp Mid": 68,
+        "Cabinet": "4x12",
+        "Release": 120,
+        "Resonance": 0,
+        "Delay Mix": 30,
+        "Delay Time": "1/8 D",
+        "Delay Feedback": 35,
+        "Reverb Mix": 20,
+        "Reverb Size": 60,
+        "Amp Level": -3
+      }
+    },
+    {
+      "name": "Surf Drip",
+      "category": "Electric",
+      "values": {
+        "Guitar": "Single-coil",
+        "Pickup": 15,
+        "Tone": 95,
+        "Pick Position": 10,
+        "Amp": "Clean",
+        "Amp Gain": 45,
+        "Amp Treble": 60,
+        "Release": 180,
+        "Vibrato Depth": 8,
+        "Vibrato Rate": 6,
+        "Reverb Mix": 55,
+        "Reverb Size": 55,
+        "Amp Level": 3
+      }
+    },
+    {
+      "name": "Ambient Swell",
+      "category": "Electric",
+      "values": {
+        "Guitar": "Single-coil",
+        "Pickup": 90,
+        "Tone": 55,
+        "Pick Hardness": 25,
+        "Pick Noise": 0,
+        "Sustain": 90,
+        "Resonance": 50,
+        "Release": 2600,
+        "Strum": 30,
+        "Amp": "Clean",
+        "Amp Gain": 30,
+        "Compressor": 50,
+        "Chorus": 50,
+        "Delay Mix": 50,
+        "Delay Time": "1/8 D",
+        "Delay Feedback": 60,
+        "Reverb Mix": 75,
+        "Reverb Size": 95
+      }
+    },
+    {
+      "name": "Jazz Box",
+      "category": "Hollow",
+      "values": {
+        "Guitar": "Hollow-body",
+        "Pickup": 100,
+        "Tone": 35,
+        "Body": 55,
+        "Pick Position": 24,
+        "Pick Hardness": 35,
+        "Pick Noise": 15,
+        "Amp": "Clean",
+        "Amp Gain": 20,
+        "Amp Bass": 55,
+        "Amp Mid": 60,
+        "Amp Treble": 40,
+        "Release": 160,
+        "Strum": 8,
+        "Reverb Mix": 12,
+        "Amp Level": 2
+      }
+    },
+    {
+      "name": "Rockabilly",
+      "category": "Hollow",
+      "values": {
+        "Guitar": "Hollow-body",
+        "Pickup": 20,
+        "Tone": 90,
+        "Body": 50,
+        "Pick Hardness": 70,
+        "Amp": "Crunch",
+        "Amp Gain": 8,
+        "Cabinet": "1x12",
+        "Delay Mix": 40,
+        "Delay Time": "1/16",
+        "Delay Feedback": 12,
+        "Release": 130,
+        "Reverb Mix": 15,
+        "Amp Level": 2.5
+      }
+    },
+    {
+      "name": "Steel Strum",
+      "category": "Acoustic",
+      "values": {
+        "Guitar": "Steel acoustic",
+        "Pickup": 100,
+        "Tone": 85,
+        "Pick Position": 17,
+        "Pick Hardness": 72,
+        "Pick Noise": 50,
+        "Release": 900,
+        "Resonance": 35,
+        "Strum": 16,
+        "Strum Direction": "Both",
+        "Amp": "Direct",
+        "Cabinet": "Off",
+        "Width": 100,
+        "Reverb Mix": 14
+      }
+    },
+    {
+      "name": "Steel Fingerpicked",
+      "category": "Acoustic",
+      "values": {
+        "Guitar": "Steel acoustic",
+        "Pickup": 95,
+        "Tone": 70,
+        "Pick Position": 22,
+        "Pick Hardness": 42,
+        "Pick Noise": 15,
+        "Release": 1600,
+        "Resonance": 45,
+        "Strum": 9,
+        "Amp": "Direct",
+        "Cabinet": "Off",
+        "Compressor": 25,
+        "Width": 90,
+        "Reverb Mix": 20
+      }
+    },
+    {
+      "name": "Doubled Acoustics",
+      "category": "Acoustic",
+      "values": {
+        "Guitar": "Steel acoustic",
+        "Pickup": 90,
+        "Tone": 90,
+        "Body": 40,
+        "Pick Hardness": 78,
+        "Pick Noise": 60,
+        "Release": 500,
+        "Resonance": 20,
+        "Strum": 14,
+        "Strum Direction": "Both",
+        "Amp": "Direct",
+        "Cabinet": "Off",
+        "Double Track": "On",
+        "Width": 95,
+        "Reverb Mix": 10
+      }
+    },
+    {
+      "name": "Stage Acoustic",
+      "category": "Acoustic",
+      "values": {
+        "Guitar": "Steel acoustic",
+        "Pickup": 15,
+        "Tone": 80,
+        "Pick Hardness": 70,
+        "Release": 450,
+        "Strum": 11,
+        "Amp": "Direct",
+        "Cabinet": "Off",
+        "Compressor": 40,
+        "Reverb Mix": 16
+      }
+    },
+    {
+      "name": "Nylon Classical",
+      "category": "Acoustic",
+      "values": {
+        "Guitar": "Nylon",
+        "Pickup": 100,
+        "Tone": 85,
+        "Body": 65,
+        "Pick Position": 20,
+        "Pick Hardness": 40,
+        "Pick Noise": 12,
+        "Release": 700,
+        "Resonance": 40,
+        "Strum": 14,
+        "Amp": "Direct",
+        "Cabinet": "Off",
+        "Width": 90,
+        "Reverb Mix": 26,
+        "Reverb Size": 50,
+        "Amp Level": 2
+      }
+    },
+    {
+      "name": "Bossa Nylon",
+      "category": "Acoustic",
+      "values": {
+        "Guitar": "Nylon",
+        "Pickup": 80,
+        "Tone": 70,
+        "Pick Position": 30,
+        "Pick Hardness": 30,
+        "Pick Noise": 5,
+        "Release": 110,
+        "Strum": 3,
+        "Amp": "Direct",
+        "Cabinet": "Off",
+        "Reverb Mix": 12,
+        "Reverb Size": 30
+      }
+    },
+    {
+      "name": "12-string Jangle",
+      "category": "Acoustic",
+      "values": {
+        "Guitar": "12-string",
+        "Pickup": 90,
+        "Tone": 90,
+        "Body": 45,
+        "Pick Hardness": 75,
+        "Pick Noise": 45,
+        "Release": 1200,
+        "Resonance": 25,
+        "Strum": 18,
+        "Amp": "Direct",
+        "Cabinet": "Off",
+        "Width": 100,
+        "Reverb Mix": 18
+      }
+    },
+    {
+      "name": "Finger Bass",
+      "category": "Bass",
+      "values": {
+        "Guitar": "Bass",
+        "Pickup": 45,
+        "Tone": 68,
+        "Pick Position": 16,
+        "Pick Hardness": 45,
+        "Pick Noise": 10,
+        "Release": 70,
+        "Resonance": 0,
+        "Strum": 0,
+        "Amp": "Clean",
+        "Amp Gain": 30,
+        "Cabinet": "8x10",
+        "Compressor": 40,
+        "Reverb Mix": 0,
+        "Amp Level": 2
+      }
+    },
+    {
+      "name": "Picked Bass",
+      "category": "Bass",
+      "values": {
+        "Guitar": "Bass",
+        "Pickup": 25,
+        "Tone": 90,
+        "Pick Position": 11,
+        "Pick Hardness": 85,
+        "Pick Noise": 50,
+        "Release": 55,
+        "Resonance": 0,
+        "Strum": 0,
+        "Amp": "Crunch",
+        "Amp Gain": 12,
+        "Amp Bass": 62,
+        "Cabinet": "8x10",
+        "Compressor": 35,
+        "Reverb Mix": 0
+      }
+    },
+    {
+      "name": "Muted Bass",
+      "category": "Bass",
+      "values": {
+        "Guitar": "Bass",
+        "Pickup": 100,
+        "Tone": 40,
+        "Palm Mute": 55,
+        "Pick Hardness": 30,
+        "Pick Noise": 5,
+        "String Age": 70,
+        "Release": 60,
+        "Resonance": 0,
+        "Strum": 0,
+        "Amp": "Direct",
+        "Cabinet": "8x10",
+        "Compressor": 35,
+        "Reverb Mix": 0,
+        "Amp Level": 3
+      }
+    },
+    {
+      "name": "Fuzz Bass",
+      "category": "Bass",
+      "values": {
+        "Guitar": "Bass",
+        "Pickup": 40,
+        "Tone": 80,
+        "Pick Hardness": 75,
+        "Play Mode": "Solo",
+        "Glide": 20,
+        "Release": 60,
+        "Resonance": 0,
+        "Amp": "Lead",
+        "Amp Gain": 30,
+        "Amp Bass": 70,
+        "Amp Mid": 60,
+        "Amp Treble": 40,
+        "Cabinet": "8x10",
+        "Reverb Mix": 0
+      }
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 //!
 //! Hosts see every parameter as `0..=1` ("normalized"); [`Param::plain`] turns that into the
 //! real value. Ids are saved in projects, so never renumber them: only add new ones at the end.
+//! Their names, and those of the choices, are saved in preset files, so never rename them either.
 
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
@@ -214,16 +215,30 @@ impl Param {
         }
     }
 
+    /// Reads a number in the unit that is shown. `None` for choices and for what is no number.
+    pub fn from_number(&self, shown: f32) -> Option<f32> {
+        match self.range {
+            Range::Choice(_) => None,
+            _ if !shown.is_finite() => None,
+            Range::Percent => Some(self.normalized(shown / 100.0)),
+            _ => Some(self.normalized(shown)),
+        }
+    }
+
+    pub fn from_choice(&self, name: &str) -> Option<f32> {
+        let Range::Choice(names) = self.range else { return None };
+        let i = names.iter().position(|n| n.eq_ignore_ascii_case(name))?;
+        Some(self.normalized(i as f32))
+    }
+
     /// Reads what [`text`](Self::text) or [`number`](Self::number) wrote.
     pub fn parse(&self, text: &str) -> Option<f32> {
         let text = text.trim();
-        if let Range::Choice(names) = self.range {
-            let i = names.iter().position(|n| n.eq_ignore_ascii_case(text))?;
-            return Some(self.normalized(i as f32));
+        if let Range::Choice(_) = self.range {
+            return self.from_choice(text);
         }
         let end = text.find(|c: char| !(c.is_ascii_digit() || "+-.".contains(c))).unwrap_or(text.len());
-        let v: f32 = text[..end].parse().ok()?;
-        Some(self.normalized(if matches!(self.range, Range::Percent) { v / 100.0 } else { v }))
+        self.from_number(text[..end].parse().ok()?)
     }
 }
 

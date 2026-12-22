@@ -169,8 +169,8 @@ fn place(i: usize) -> (usize, usize) {
         "Bass" => 2,
         _ => 0,
     };
-    let own = kind(PRESETS[i].group);
-    let nth = PRESETS[..i].iter().filter(|p| kind(p.group) == own).count();
+    let own = kind(&PRESETS[i].group);
+    let nth = PRESETS[..i].iter().filter(|p| kind(&p.group) == own).count();
     match own {
         1 => (2, nth),
         2 => (1, 3 + nth),
@@ -476,10 +476,10 @@ impl Editor {
             self.stale = true;
         }
         if let Some(i) = self.preset.filter(|i| self.small.as_ref().is_none_or(|(k, s, _)| (*k, *s) != (*i, scale))) {
-            self.small = covers::sleeve(PRESETS[i].name, SMALL, scale, &self.fonts).map(|pm| (i, scale, pm));
+            self.small = covers::sleeve(&PRESETS[i].name, SMALL, scale, &self.fonts).map(|pm| (i, scale, pm));
         }
         if self.menu && self.sleeves.as_ref().is_none_or(|(s, _)| *s != scale) {
-            let all: Option<Vec<_>> = PRESETS.iter().map(|p| covers::sleeve(p.name, covers::SIZE, scale, &self.fonts)).collect();
+            let all: Option<Vec<_>> = PRESETS.iter().map(|p| covers::sleeve(&p.name, covers::SIZE, scale, &self.fonts)).collect();
             self.sleeves = Some((scale, all?));
         }
         if self.stale {
@@ -692,7 +692,7 @@ impl Editor {
         let out = if now { 15.0 } else if hot { 7.0 } else { 0.0 };
         if out > 0.0 {
             let mid = covers::SIZE * 0.5;
-            covers::record(c, x + mid + out, y + mid, covers::accent(PRESETS[i].name));
+            covers::record(c, x + mid + out, y + mid, covers::accent(&PRESETS[i].name));
         }
         c.rect(x + 1.0, y + 2.0, covers::SIZE + 1.0, covers::SIZE + 1.5, Ink(0, 0, 0, 0.45));
         c.picture(pm, x, y);

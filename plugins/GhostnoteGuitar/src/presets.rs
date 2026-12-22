@@ -1,150 +1,72 @@
-//! Sounds that come with the plugin. A preset lists what differs from the defaults.
+//! The sounds that come with the plugin: a pack in the same format as anybody else's, see
+//! `docs/PRESETS.md`.
 
-use crate::params::{P, P::*, PARAMS, Values};
+use std::sync::LazyLock;
 
+use ghostnote_presets::{File, Pack, Value};
+
+use crate::params::{COUNT, P, P::*, PARAMS, Values};
+
+/// The name of this plugin in preset files. Never change it.
+pub const PLUGIN: &str = "ghostnote-guitar";
+
+const BUILT_IN: &str = include_str!("../presets/Ghostnote.gnpack");
+
+/// Volume and tuning belong to the song, not the sound: presets neither set nor save them.
+const NOT_IN_PRESETS: [P; 3] = [Volume, Tune, Tuning];
+
+/// A preset as this plugin uses it.
 pub struct Preset {
-    pub name: &'static str,
-    pub group: &'static str,
-    set: &'static [(P, f32)],
+    pub name: String,
+    pub group: String,
+    /// Every parameter's normalized value.
+    values: [Option<f32>; COUNT],
 }
 
-const SINGLE: f32 = 0.0;
-const HUMBUCKER: f32 = 1.0;
-const HOLLOW: f32 = 2.0;
-const STEEL: f32 = 3.0;
-const NYLON: f32 = 4.0;
-const TWELVE: f32 = 5.0;
-const BASS: f32 = 6.0;
+/// Read once, when the first of them is needed. [`load`] does it before the sound starts.
+pub static PRESETS: LazyLock<Vec<Preset>> = LazyLock::new(|| built_in().presets.iter().map(Preset::new).collect());
 
-const DIRECT: f32 = 0.0;
-const CLEAN: f32 = 1.0;
-const CRUNCH: f32 = 2.0;
-const LEAD: f32 = 3.0;
+/// Reads the presets, which allocates, so that the audio thread doesn't have to.
+pub fn load() {
+    LazyLock::force(&PRESETS);
+}
 
-const OPEN_CAB: f32 = 1.0;
-const CLOSED_CAB: f32 = 2.0;
-const BASS_CAB: f32 = 3.0;
-
-pub static PRESETS: [Preset; 21] = [
-    Preset { name: "Clean Chime", group: "Electric", set: &[
-        (Guitar, SINGLE), (Pickup, 0.5), (Tone, 0.9), (Amp, CLEAN), (Gain, 0.35), (Treble, 0.6), (Presence, 0.6),
-        (Cabinet, OPEN_CAB), (Release, 420.0), (Chorus, 0.2), (ReverbMix, 0.22),
-    ] },
-    Preset { name: "Funk Snap", group: "Electric", set: &[
-        (Guitar, SINGLE), (Pickup, 0.3), (Tone, 1.0), (PickPosition, 9.0), (PickHardness, 0.85), (PickNoise, 0.55),
-        (Amp, CLEAN), (Gain, 0.25), (Bass, 0.35), (Treble, 0.62), (Compressor, 0.6), (Release, 45.0), (Strum, 5.0),
-        (StrumDirection, 2.0), (ReverbMix, 0.08), (ReverbSize, 0.25), (AmpLevel, 1.0),
-    ] },
-    Preset { name: "Blues Edge", group: "Electric", set: &[
-        (Guitar, SINGLE), (Pickup, 1.0), (Tone, 0.75), (PickHardness, 0.6), (Amp, CRUNCH), (Gain, 0.18), (Mid, 0.6),
-        (Cabinet, OPEN_CAB), (VibratoDepth, 10.0), (Release, 220.0), (ReverbMix, 0.2), (AmpLevel, -1.5),
-    ] },
-    Preset { name: "Crunch Rhythm", group: "Electric", set: &[
-        (Guitar, HUMBUCKER), (Pickup, 0.1), (Tone, 0.95), (PickHardness, 0.8), (Amp, CRUNCH), (Gain, 0.55), (Mid, 0.6),
-        (Cabinet, CLOSED_CAB), (DoubleTrack, 1.0), (Width, 0.85), (Release, 70.0), (Strum, 6.0), (Resonance, 0.0),
-        (ReverbMix, 0.07), (ReverbSize, 0.3), (AmpLevel, -2.5),
-    ] },
-    Preset { name: "Metal Chug", group: "Electric", set: &[
-        (Guitar, HUMBUCKER), (Pickup, 0.0), (Tone, 1.0), (PickPosition, 8.0), (PickHardness, 0.95), (PickNoise, 0.5),
-        (SoftMute, 1.0), (Amp, LEAD), (Gain, 0.45), (Bass, 0.6), (Mid, 0.42), (Treble, 0.6), (Presence, 0.62),
-        (Cabinet, CLOSED_CAB), (DoubleTrack, 1.0), (Width, 1.0), (Release, 40.0), (Strum, 2.0), (Resonance, 0.0),
-        (ReverbMix, 0.0), (AmpLevel, 1.0),
-    ] },
-    Preset { name: "Singing Lead", group: "Electric", set: &[
-        (Guitar, HUMBUCKER), (Pickup, 0.85), (Tone, 0.8), (Sustain, 0.85), (Mode, 1.0), (Glide, 35.0),
-        (VibratoDepth, 22.0), (VibratoRate, 5.4), (Amp, LEAD), (Gain, 0.6), (Mid, 0.68), (Cabinet, CLOSED_CAB),
-        (Release, 120.0), (Resonance, 0.0), (DelayMix, 0.3), (DelayTime, 5.0), (DelayFeedback, 0.35), (ReverbMix, 0.2),
-        (ReverbSize, 0.6), (AmpLevel, -3.0),
-    ] },
-    Preset { name: "Surf Drip", group: "Electric", set: &[
-        (Guitar, SINGLE), (Pickup, 0.15), (Tone, 0.95), (PickPosition, 10.0), (Amp, CLEAN), (Gain, 0.45), (Treble, 0.6),
-        (Release, 180.0), (VibratoDepth, 8.0), (VibratoRate, 6.0), (ReverbMix, 0.55), (ReverbSize, 0.55), (AmpLevel, 3.0),
-    ] },
-    Preset { name: "Ambient Swell", group: "Electric", set: &[
-        (Guitar, SINGLE), (Pickup, 0.9), (Tone, 0.55), (PickHardness, 0.25), (PickNoise, 0.0), (Sustain, 0.9),
-        (Resonance, 0.5), (Release, 2600.0), (Strum, 30.0), (Amp, CLEAN), (Gain, 0.3), (Compressor, 0.5), (Chorus, 0.5),
-        (DelayMix, 0.5), (DelayTime, 5.0), (DelayFeedback, 0.6), (ReverbMix, 0.75), (ReverbSize, 0.95),
-    ] },
-    Preset { name: "Jazz Box", group: "Hollow", set: &[
-        (Guitar, HOLLOW), (Pickup, 1.0), (Tone, 0.35), (Body, 0.55), (PickPosition, 24.0), (PickHardness, 0.35),
-        (PickNoise, 0.15), (Amp, CLEAN), (Gain, 0.2), (Bass, 0.55), (Mid, 0.6), (Treble, 0.4), (Release, 160.0),
-        (Strum, 8.0), (ReverbMix, 0.12), (AmpLevel, 2.0),
-    ] },
-    Preset { name: "Rockabilly", group: "Hollow", set: &[
-        (Guitar, HOLLOW), (Pickup, 0.2), (Tone, 0.9), (Body, 0.5), (PickHardness, 0.7), (Amp, CRUNCH), (Gain, 0.08),
-        (Cabinet, OPEN_CAB), (DelayMix, 0.4), (DelayTime, 0.0), (DelayFeedback, 0.12), (Release, 130.0), (ReverbMix, 0.15), (AmpLevel, 2.5),
-    ] },
-    Preset { name: "Steel Strum", group: "Acoustic", set: &[
-        (Guitar, STEEL), (Pickup, 1.0), (Tone, 0.85), (PickPosition, 17.0), (PickHardness, 0.72), (PickNoise, 0.5),
-        (Release, 900.0), (Resonance, 0.35), (Strum, 16.0), (StrumDirection, 2.0), (Amp, DIRECT), (Cabinet, 0.0),
-        (Width, 1.0), (ReverbMix, 0.14),
-    ] },
-    Preset { name: "Steel Fingerpicked", group: "Acoustic", set: &[
-        (Guitar, STEEL), (Pickup, 0.95), (Tone, 0.7), (PickPosition, 22.0), (PickHardness, 0.42), (PickNoise, 0.15),
-        (Release, 1600.0), (Resonance, 0.45), (Strum, 9.0), (Amp, DIRECT), (Cabinet, 0.0), (Compressor, 0.25),
-        (Width, 0.9), (ReverbMix, 0.2),
-    ] },
-    Preset { name: "Doubled Acoustics", group: "Acoustic", set: &[
-        (Guitar, STEEL), (Pickup, 0.9), (Tone, 0.9), (Body, 0.4), (PickHardness, 0.78), (PickNoise, 0.6), (Release, 500.0),
-        (Resonance, 0.2), (Strum, 14.0), (StrumDirection, 2.0), (Amp, DIRECT), (Cabinet, 0.0), (DoubleTrack, 1.0),
-        (Width, 0.95), (ReverbMix, 0.1),
-    ] },
-    Preset { name: "Stage Acoustic", group: "Acoustic", set: &[
-        (Guitar, STEEL), (Pickup, 0.15), (Tone, 0.8), (PickHardness, 0.7), (Release, 450.0), (Strum, 11.0), (Amp, DIRECT),
-        (Cabinet, 0.0), (Compressor, 0.4), (ReverbMix, 0.16),
-    ] },
-    Preset { name: "Nylon Classical", group: "Acoustic", set: &[
-        (Guitar, NYLON), (Pickup, 1.0), (Tone, 0.85), (Body, 0.65), (PickPosition, 20.0), (PickHardness, 0.4),
-        (PickNoise, 0.12), (Release, 700.0), (Resonance, 0.4), (Strum, 14.0), (Amp, DIRECT), (Cabinet, 0.0), (Width, 0.9),
-        (ReverbMix, 0.26), (ReverbSize, 0.5), (AmpLevel, 2.0),
-    ] },
-    Preset { name: "Bossa Nylon", group: "Acoustic", set: &[
-        (Guitar, NYLON), (Pickup, 0.8), (Tone, 0.7), (PickPosition, 30.0), (PickHardness, 0.3), (PickNoise, 0.05),
-        (Release, 110.0), (Strum, 3.0), (Amp, DIRECT), (Cabinet, 0.0), (ReverbMix, 0.12), (ReverbSize, 0.3),
-    ] },
-    Preset { name: "12-string Jangle", group: "Acoustic", set: &[
-        (Guitar, TWELVE), (Pickup, 0.9), (Tone, 0.9), (Body, 0.45), (PickHardness, 0.75), (PickNoise, 0.45),
-        (Release, 1200.0), (Resonance, 0.25), (Strum, 18.0), (Amp, DIRECT), (Cabinet, 0.0), (Width, 1.0),
-        (ReverbMix, 0.18),
-    ] },
-    Preset { name: "Finger Bass", group: "Bass", set: &[
-        (Guitar, BASS), (Pickup, 0.45), (Tone, 0.68), (PickPosition, 16.0), (PickHardness, 0.45), (PickNoise, 0.1),
-        (Release, 70.0), (Resonance, 0.0), (Strum, 0.0), (Amp, CLEAN), (Gain, 0.3), (Cabinet, BASS_CAB),
-        (Compressor, 0.4), (ReverbMix, 0.0), (AmpLevel, 2.0),
-    ] },
-    Preset { name: "Picked Bass", group: "Bass", set: &[
-        (Guitar, BASS), (Pickup, 0.25), (Tone, 0.9), (PickPosition, 11.0), (PickHardness, 0.85), (PickNoise, 0.5),
-        (Release, 55.0), (Resonance, 0.0), (Strum, 0.0), (Amp, CRUNCH), (Gain, 0.12), (Bass, 0.62), (Cabinet, BASS_CAB),
-        (Compressor, 0.35), (ReverbMix, 0.0),
-    ] },
-    Preset { name: "Muted Bass", group: "Bass", set: &[
-        (Guitar, BASS), (Pickup, 1.0), (Tone, 0.4), (PalmMute, 0.55), (PickHardness, 0.3), (PickNoise, 0.05),
-        (StringAge, 0.7), (Release, 60.0), (Resonance, 0.0), (Strum, 0.0), (Amp, DIRECT), (Cabinet, BASS_CAB),
-        (Compressor, 0.35), (ReverbMix, 0.0), (AmpLevel, 3.0),
-    ] },
-    Preset { name: "Fuzz Bass", group: "Bass", set: &[
-        (Guitar, BASS), (Pickup, 0.4), (Tone, 0.8), (PickHardness, 0.75), (Mode, 1.0), (Glide, 20.0), (Release, 60.0),
-        (Resonance, 0.0), (Amp, LEAD), (Gain, 0.3), (Bass, 0.7), (Mid, 0.6), (Treble, 0.4), (Cabinet, BASS_CAB),
-        (ReverbMix, 0.0),
-    ] },
-];
+fn built_in() -> Pack {
+    match ghostnote_presets::read(BUILT_IN, PLUGIN) {
+        Ok(File::Pack(pack)) => pack,
+        other => unreachable!("tested below: {other:?}"),
+    }
+}
 
 impl Preset {
-    /// Every parameter's normalized value in this preset. Volume and tuning belong to the song, not
-    /// the sound, so they are left out (`None`).
-    pub fn values(&self) -> impl Iterator<Item = (usize, Option<f32>)> + '_ {
-        PARAMS.iter().enumerate().map(|(i, p)| {
-            if [Volume as usize, Tune as usize, Tuning as usize].contains(&i) {
-                return (i, None);
+    /// Values that are missing or make no sense here get the default, so presets from older and newer
+    /// versions of the plugin still work.
+    fn new(p: &ghostnote_presets::Preset) -> Self {
+        let mut values = std::array::from_fn(|i| Some(PARAMS[i].default_normalized()));
+        for (name, value) in &p.values {
+            let Some(i) = PARAMS.iter().position(|q| q.name == name) else { continue };
+            let norm = match value {
+                Value::Number(n) => PARAMS[i].from_number(*n as f32),
+                Value::Choice(c) => PARAMS[i].from_choice(c),
+            };
+            if norm.is_some() {
+                values[i] = norm;
             }
-            let plain = self.set.iter().find(|(id, _)| *id as usize == i).map_or(p.default, |(_, v)| *v);
-            (i, Some(p.normalized(plain)))
-        })
+        }
+        for p in NOT_IN_PRESETS {
+            values[p as usize] = None;
+        }
+        Self { name: p.name.clone(), group: p.category.clone(), values }
+    }
+
+    /// Every parameter's normalized value, `None` for what presets leave alone.
+    pub fn values(&self) -> impl Iterator<Item = (usize, Option<f32>)> + '_ {
+        self.values.iter().copied().enumerate()
     }
 
     /// Which guitar the preset plays, as a position in `MODELS`.
     pub fn guitar(&self) -> usize {
-        self.set.iter().find(|(id, _)| *id == Guitar).map_or(0, |(_, v)| *v as usize)
+        self.values[Guitar as usize].map_or(0, |v| PARAMS[Guitar as usize].plain(v) as usize)
     }
 
     pub fn apply(&self, values: &Values) {
@@ -166,16 +88,58 @@ mod tests {
     use super::*;
 
     #[test]
-    fn presets_are_distinct_and_in_range() {
-        for (i, p) in PRESETS.iter().enumerate() {
-            for (id, plain) in p.set {
-                let param = &PARAMS[*id as usize];
-                assert!((param.plain(param.normalized(*plain)) - plain).abs() < 0.01 * plain.abs().max(1.0), "{}: {}", p.name, param.name);
+    fn every_built_in_value_is_understood() {
+        let pack = built_in();
+        for p in &pack.presets {
+            for (name, value) in &p.values {
+                let param = PARAMS.iter().find(|q| q.name == name).unwrap_or_else(|| panic!("{}: no {name}", p.name));
+                match value {
+                    Value::Number(n) => {
+                        let norm = param.from_number(*n as f32).unwrap_or_else(|| panic!("{}: {name} is a choice", p.name));
+                        let shown = param.plain(norm) * if param.unit == "%" && matches!(param.range, crate::params::Range::Percent) { 100.0 } else { 1.0 };
+                        assert!((shown as f64 - n).abs() < 0.01 * n.abs().max(1.0), "{}: {name} is out of range", p.name);
+                    }
+                    Value::Choice(c) => assert!(param.from_choice(c).is_some(), "{}: {name} can't be {c}", p.name),
+                }
             }
+            assert!(["Electric", "Hollow", "Acoustic", "Bass"].contains(&p.category.as_str()), "{}", p.name);
+        }
+        // The file looks the way the plugin itself would write it.
+        assert_eq!(ghostnote_presets::write(&File::Pack(pack), PLUGIN), BUILT_IN);
+    }
+
+    #[test]
+    fn presets_are_distinct() {
+        for (i, p) in PRESETS.iter().enumerate() {
             let values = Values::default();
             p.apply(&values);
             let matching: Vec<_> = PRESETS.iter().enumerate().filter(|(_, q)| q.matches(&values)).map(|(k, _)| k).collect();
             assert_eq!(matching, [i], "{}", p.name);
+        }
+    }
+
+    #[test]
+    fn unknown_values_fall_back_to_the_default() {
+        let odd = |name: &str, v| (name.to_string(), v);
+        let p = Preset::new(&ghostnote_presets::Preset {
+            name: "Odd".into(),
+            author: String::new(),
+            category: String::new(),
+            values: vec![
+                odd("Flanger", Value::Number(3.0)),
+                odd("Amp", Value::Choice("Fuzz".into())),
+                odd("Cabinet", Value::Number(2.0)),
+                odd("Tone", Value::Number(1e30)),
+                odd("Volume", Value::Number(12.0)),
+            ],
+        });
+        for (i, v) in p.values() {
+            let expected = match i {
+                _ if i == Tone as usize => Some(1.0),
+                _ if NOT_IN_PRESETS.iter().any(|q| *q as usize == i) => None,
+                _ => Some(PARAMS[i].default_normalized()),
+            };
+            assert_eq!(v, expected, "{}", PARAMS[i].name);
         }
     }
 }

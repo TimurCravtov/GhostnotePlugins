@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["plugins/*"]
+members = ["plugins/*", "crates/*"]
 
 [workspace.package]
 edition = "2024"
@@ -8,10 +8,13 @@ license = "Apache-2.0"
 repository = "https://github.com/TimurCravtov/GhostnotePlugins"
 
 [workspace.dependencies]
+ghostnote-presets = { path = "crates/presets" }
 vst3 = "0.3"
 tiny-skia = "0.11"
 ab_glyph = "0.2"
 windows-sys = "0.59"
+# preserve_order: preset files keep their values in a sensible order.
+serde_json = { version = "1", features = ["preserve_order"] }
 
 [profile.release]
 lto = "fat"

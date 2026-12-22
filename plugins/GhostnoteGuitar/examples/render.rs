@@ -17,7 +17,7 @@ fn render(p: &Preset) -> (Vec<f32>, Vec<f32>, f32) {
     let bpm = BPM;
     let beat = SR * 60.0 / bpm;
     let mut events: Vec<Event> = Vec::new();
-    for (t, len, velocity, notes) in phrase(p.group, p.name) {
+    for (t, len, velocity, notes) in phrase(&p.group, &p.name) {
         for note in notes {
             events.push(Event { at: (t * beat) as usize, note: Note::On { note, velocity } });
             events.push(Event { at: ((t + len) * beat) as usize, note: Note::Off { note } });

@@ -299,7 +299,7 @@ fn renders_the_same_every_time_whatever_the_block_size() {
 #[test]
 fn presets_are_about_as_loud_as_each_other_and_never_clip() {
     std::thread::scope(|s| {
-        for p in &PRESETS {
+        for p in PRESETS.iter() {
             s.spawn(move || {
                 let v = Values::default();
                 p.apply(&v);

@@ -12,7 +12,7 @@ use vst3::{Class, ComRef, ComWrapper, uid};
 use crate::dsp::engine::{Controllers, Engine, Event as NoteEvent, Note};
 use crate::edits::HandlerSlot;
 use crate::params::{COUNT, MOD_WHEEL, PARAMS, PITCH_BEND, PRESET, SUSTAIN_PEDAL};
-use crate::presets::PRESETS;
+use crate::presets::{self, PRESETS};
 use crate::shared::Shared;
 
 pub const NAME: &str = "Ghostnote Guitar";
@@ -67,6 +67,7 @@ impl Class for Guitar {
 
 impl Guitar {
     fn new() -> Self {
+        presets::load();
         Self {
             shared: Arc::new(Shared::new()),
             handler: Arc::default(),
@@ -466,7 +467,7 @@ impl IEditControllerTrait for Guitar {
         let text = match PARAMS.get(id as usize) {
             Some(p) => p.number(value as f32),
             None if id == PRESET => {
-                preset_index(value).checked_sub(1).map_or("Custom", |i| PRESETS[i].name).to_string()
+                preset_index(value).checked_sub(1).map_or("Custom", |i| &PRESETS[i].name).to_string()
             }
             None => format!("{value:.2}"),
         };

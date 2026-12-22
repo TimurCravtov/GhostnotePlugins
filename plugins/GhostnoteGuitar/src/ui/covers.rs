@@ -322,7 +322,7 @@ mod tests {
     fn every_preset_has_a_sleeve_of_its_own() {
         for (i, a) in PRESETS.iter().enumerate() {
             for b in &PRESETS[..i] {
-                assert_ne!(look(a.name), look(b.name), "{} and {}", a.name, b.name);
+                assert_ne!(look(&a.name), look(&b.name), "{} and {}", a.name, b.name);
             }
         }
     }

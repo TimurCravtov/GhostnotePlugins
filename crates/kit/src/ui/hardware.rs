@@ -24,14 +24,14 @@ pub enum Finish {
     Metal,
     /// The same, with its scale starting in the middle.
     Centred,
-    /// No material at all: an arc in this colour.
+    /// A dark anodised cap in a ring of light of this colour.
     Flat(Ink),
 }
 
 /// Pictures of the knobs without their pointers.
 pub struct Knobs {
     pub scale: f32,
-    pictures: [Pixmap; 2],
+    pictures: [Pixmap; 3],
 }
 
 impl Knobs {
@@ -42,14 +42,14 @@ impl Knobs {
             body(&mut Canvas { pm: &mut pm, scale, fonts }, finish);
             Some(pm)
         };
-        Some(Self { scale, pictures: [draw(Finish::Black)?, draw(Finish::Metal)?] })
+        Some(Self { scale, pictures: [draw(Finish::Black)?, draw(Finish::Metal)?, draw(Finish::Flat(WHITE))?] })
     }
 
     /// Draws a knob at `value`. `from` is the value its scale starts at.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(&self, c: &mut Canvas, x: f32, y: f32, finish: Finish, value: f32, from: f32, live: bool, state: Touch) {
         if let Finish::Flat(ink) = finish {
-            return arc_knob(c, x, y, ink, value, from, live, state);
+            return self.lit(c, x, y, ink, value, from, live, state);
         }
         const MARKS: i32 = 10;
         let dim = if live { 1.0 } else { 0.35 };
@@ -89,44 +89,106 @@ pub enum Touch {
     Held,
 }
 
-#[allow(clippy::too_many_arguments)]
-fn arc_knob(c: &mut Canvas, x: f32, y: f32, ink: Ink, value: f32, from: f32, live: bool, state: Touch) {
-    const R: f32 = 19.5;
-    let dim = if live { 1.0 } else { 0.35 };
-    let at = |v: f32| A0 + SWEEP * v;
-    c.arc(x, y, R, at(0.0), at(1.0), 3.4, BLACK.alpha(0.75));
-    c.arc(x, y + 0.7, R + 1.4, at(0.0), at(1.0), 0.7, WHITE.alpha(0.07));
-    let (lo, hi) = (from.min(value), from.max(value));
-    if hi - lo > 0.004 {
-        let ink = if live { ink } else { Ink::hex(0x5c5c5c) };
-        if live {
-            c.arc(x, y, R, at(lo), at(hi), 6.5, ink.alpha(if state == Touch::None { 0.12 } else { 0.28 }));
+impl Knobs {
+    #[allow(clippy::too_many_arguments)]
+    fn lit(&self, c: &mut Canvas, x: f32, y: f32, ink: Ink, value: f32, from: f32, live: bool, state: Touch) {
+        const R: f32 = 20.0;
+        let dim = if live { 1.0 } else { 0.4 };
+        let at = |v: f32| A0 + SWEEP * v;
+        // A light pipe in a groove around the knob.
+        c.arc(x, y + 0.8, R, at(0.0), at(1.0), 3.0, WHITE.alpha(0.07));
+        c.arc(x, y, R, at(0.0), at(1.0), 2.8, Ink::hex(0x080808));
+        let (lo, hi) = (from.min(value), from.max(value));
+        if hi - lo > 0.004 {
+            let ink = if live { ink } else { Ink::hex(0x555555) };
+            if live {
+                let more = if state == Touch::None { 1.0 } else { 1.9 };
+                c.arc(x, y, R, at(lo), at(hi), 9.0, ink.alpha(0.05 * more));
+                c.arc(x, y, R, at(lo), at(hi), 5.4, ink.alpha(0.12 * more));
+            }
+            c.arc(x, y, R, at(lo), at(hi), 2.0, if live { ink.mix(WHITE, 0.12) } else { ink });
         }
-        c.arc(x, y, R, at(lo), at(hi), 2.2, ink);
+        let px = |v: f32| ((v - REACH) * self.scale).round() as i32;
+        let paint = PixmapPaint { opacity: if live { 1.0 } else { 0.5 }, ..PixmapPaint::default() };
+        c.pm.draw_pixmap(px(x), px(y), self.pictures[2].as_ref(), &paint, Transform::identity(), None);
+        if state != Touch::None {
+            c.circle(x, y, 14.6, WHITE.alpha(0.07));
+        }
+        let (s, k) = at(value).sin_cos();
+        let mark = |c: &mut Canvas, width: f32, ink: Ink| c.line(x + k * 7.6, y + s * 7.6, x + k * 12.2, y + s * 12.2, width, ink);
+        mark(c, 4.4, BLACK.alpha(0.35 * dim));
+        mark(c, 2.1, Ink::hex(0xfafafa).alpha(dim));
     }
-    // A soft shadow, the skirt, the cap and light on its upper edge.
-    if let Some(p) = PathBuilder::from_circle(x, y + 4.0, 19.0) {
-        c.fill_with(&p, radial(x, y + 4.0, 19.0, &[(0.0, BLACK.alpha(0.7)), (0.72, BLACK.alpha(0.5)), (1.0, BLACK.alpha(0.0))], 1.0), None);
-    }
-    let light = match state {
-        Touch::None => 0.0,
-        _ => 0.08,
-    };
-    let tone = |v: u32| Ink::hex(v).mix(WHITE, light).mix(Ink::hex(0x202020), if live { 0.0 } else { 0.5 });
-    disc(c, x, y, 15.2, Ink::hex(0x0a0a0a), Ink::hex(0x050505));
-    disc(c, x, y, 14.6, tone(0x5a5a5a), tone(0x1b1b1b));
-    disc(c, x, y + 0.4, 13.4, tone(0x3c3c3c), tone(0x232323));
-    disc(c, x, y, 9.6, tone(0x2b2b2b), tone(0x353535));
-    let (s, k) = at(value).sin_cos();
-    c.line(x + k * 5.0, y + s * 5.0, x + k * 13.0, y + s * 13.0, 2.2, WHITE.alpha(0.95 * dim));
 }
 
-/// A field sunk into the surface.
+/// The knob inside the light: a low cylinder with a bright, narrow chamfer and a spun top.
+fn anodised(c: &mut Canvas) {
+    let m = REACH;
+    if let Some(p) = PathBuilder::from_circle(m, m + 5.0, 21.0) {
+        c.fill_with(&p, radial(m, m + 5.0, 21.0, &[(0.0, BLACK.alpha(0.6)), (0.62, BLACK.alpha(0.5)), (1.0, BLACK.alpha(0.0))], 1.0), None);
+    }
+    c.circle(m, m, 15.9, Ink::hex(0x060606));
+    disc(c, m, m, 15.3, Ink::hex(0xa4a4a4), Ink::hex(0x1c1c1c));
+    // The light runs around the top in two soft, opposite beams.
+    const RAYS: usize = 150;
+    let r = 14.4;
+    for i in 0..RAYS {
+        let (a, b) = (TAU * i as f32 / RAYS as f32, TAU * (i as f32 + 1.5) / RAYS as f32);
+        let shine = (0.5 + 0.5 * (2.0 * (a + PI * 0.28)).cos()).powi(3);
+        let v = (33.0 + 34.0 * shine) as u8;
+        let mut p = PathBuilder::new();
+        p.move_to(m, m);
+        p.line_to(m + r * a.cos(), m + r * a.sin());
+        p.line_to(m + r * b.cos(), m + r * b.sin());
+        p.close();
+        if let Some(p) = p.finish() {
+            c.fill(&p, Ink(v, v, v, 1.0));
+        }
+    }
+    for i in 1..9 {
+        c.ring(m, m, i as f32 * 1.6, 0.4, if i % 2 == 0 { WHITE.alpha(0.03) } else { BLACK.alpha(0.09) });
+    }
+}
+
+/// Black glass, level with the surface around it. Only its polished edge gives it away.
+pub fn pane(c: &mut Canvas, x: f32, y: f32, w: f32, h: f32, r: f32) {
+    if let Some(p) = rounded(x - 0.9, y - 0.9, w + 1.8, h + 1.8, r + 0.9) {
+        let edge = [(0.0, BLACK.alpha(0.9)), (0.45, Ink::hex(0x2c2c2c)), (1.0, Ink::hex(0x484848))];
+        c.fill_with(&p, linear(x, y, x, y + h, &edge), None);
+    }
+    let Some(p) = rounded(x, y, w, h, r) else { return };
+    c.fill(&p, Ink::hex(0x090909));
+    // The room, mirrored.
+    let reach = (w + h) * 0.5;
+    c.fill_with(&p, linear(x, y, x + reach * 0.7, y + reach * 0.7, &[(0.0, WHITE.alpha(0.055)), (0.55, WHITE.alpha(0.018)), (0.56, WHITE.alpha(0.0)), (1.0, WHITE.alpha(0.0))]), None);
+}
+
+/// A field for a list or a switch.
 pub fn field(c: &mut Canvas, x: f32, y: f32, w: f32, h: f32) {
-    c.round(x, y + 1.0, w, h, 2.5, WHITE.alpha(0.09));
-    let Some(p) = rounded(x, y, w, h, 2.5) else { return };
-    c.fill_with(&p, linear(x, y, x, y + h, &[(0.0, Ink::hex(0x060606)), (0.3, Ink::hex(0x0e0e0e)), (1.0, Ink::hex(0x131313))]), None);
-    c.outline(x + 0.4, y + 0.4, w - 0.8, h - 0.8, 2.2, 0.8, BLACK.alpha(0.8));
+    pane(c, x, y, w, h, 6.0);
+}
+
+/// A small light and what it throws on the front.
+pub fn led(c: &mut Canvas, x: f32, y: f32, ink: Ink) {
+    if let Some(p) = PathBuilder::from_circle(x, y, 9.0) {
+        c.fill_with(&p, radial(x, y, 9.0, &[(0.0, ink.alpha(0.4)), (0.35, ink.alpha(0.14)), (1.0, ink.alpha(0.0))], 1.0), None);
+    }
+    c.circle(x, y, 2.9, BLACK.alpha(0.7));
+    c.circle(x, y, 2.1, ink.mix(WHITE, 0.35));
+}
+
+/// A level from 0 to 1 as one bar of light.
+pub fn bar(c: &mut Canvas, x: f32, y: f32, w: f32, level: f32, over: bool) {
+    pane(c, x, y, w, 4.0, 2.0);
+    if level > 0.015 {
+        let light = linear(x, y, x + w, y, &[(0.0, Ink::hex(0xbdbdbd)), (0.7, Ink::hex(0xf4f4f4)), (0.82, Ink::hex(0xffb84d)), (1.0, Ink::hex(0xff5d5d))]);
+        if let Some(p) = rounded(x + 0.8, y + 0.8, (w - 1.6) * level, 2.4, 1.2) {
+            c.fill_with(&p, light, None);
+        }
+    }
+    if over {
+        c.circle(x + w + 6.0, y + 2.0, 1.8, Ink::hex(0xff5d5d));
+    }
 }
 
 fn disc(c: &mut Canvas, x: f32, y: f32, r: f32, top: Ink, bottom: Ink) {
@@ -136,6 +198,9 @@ fn disc(c: &mut Canvas, x: f32, y: f32, r: f32, top: Ink, bottom: Ink) {
 }
 
 fn body(c: &mut Canvas, finish: Finish) {
+    if matches!(finish, Finish::Flat(_)) {
+        return anodised(c);
+    }
     let m = REACH;
     if let Some(p) = PathBuilder::from_circle(m, m + 4.0, 22.0) {
         c.fill_with(&p, radial(m, m + 4.0, 22.0, &[(0.0, BLACK.alpha(0.75)), (0.62, BLACK.alpha(0.6)), (1.0, BLACK.alpha(0.0))], 1.0), None);

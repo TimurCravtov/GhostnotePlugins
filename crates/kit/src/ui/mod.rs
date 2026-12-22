@@ -60,7 +60,7 @@ pub trait Face {
     /// Whether [`motion`](Self::motion) has something to show, after the sound has changed.
     fn lively(&self, view: &[f32]) -> bool;
 
-    /// Whether the window is flat: no metal, glass or levers.
+    /// Whether the window is of the modern kind: dark glass and light instead of metal and levers.
     fn flat(&self) -> bool {
         false
     }
@@ -767,11 +767,8 @@ impl Editor {
                 let [x, y, w, h] = row(i);
                 let hot = self.hover == Some(Target::Option(id, i));
                 if i == now || hot {
-                    // The chosen one is a raised button in the field.
-                    let (top, low) = if i == now && live { (0x4e4e4e, 0x363636) } else { (0x242424, 0x1e1e1e) };
-                    if let Some(p) = rounded(x + 1.5, y, w - 3.0, h, 1.8) {
-                        c.fill_with(&p, linear(x, y, x, y + h, &[(0.0, Ink::hex(top)), (1.0, Ink::hex(low))]), None);
-                    }
+                    // The chosen one is lit from behind.
+                    c.round(x + 1.5, y, w - 3.0, h, 4.5, Ink(255, 255, 255, if i == now && live { 0.2 } else { 0.07 }));
                 }
                 let ink = if i == now && live { theme::TEXT_HI } else if hot { theme::TEXT } else { theme::TEXT_SUB.mix(theme::TEXT_DIM, 0.4) };
                 c.text(x + w * 0.5, y + h * 0.5, 11.0, i == now, Align::Center, ink, name);
@@ -799,7 +796,7 @@ impl Editor {
         }
         let open = self.list.is_some_and(|(l, _)| l == id);
         if open || self.hover == Some(Target::List(id)) {
-            c.round(x, y, w, h, if self.face.flat() { 2.5 } else { 3.5 }, Ink(255, 255, 255, 0.07));
+            c.round(x, y, w, h, if self.face.flat() { 6.0 } else { 3.5 }, Ink(255, 255, 255, 0.07));
         }
         let ink = if live { theme::TEXT_HI } else { theme::TEXT_DIM };
         let text = c.shorten(11.0, true, &self.param(id).text(self.value(id)), w - ARROW * 2.0 + 4.0);
@@ -918,7 +915,12 @@ impl Editor {
         for (i, level) in self.meter.iter().enumerate() {
             let y = 18.0 + i as f32 * 7.0;
             let db = 20.0 * level.max(1e-5).log10();
-            hardware::lights(c, x, y, w, ((db + 54.0) / 54.0).clamp(0.0, 1.0), db > -1.0);
+            let level = ((db + 54.0) / 54.0).clamp(0.0, 1.0);
+            if self.face.flat() {
+                hardware::bar(c, x, y, w, level, db > -1.0);
+            } else {
+                hardware::lights(c, x, y, w, level, db > -1.0);
+            }
         }
     }
 }

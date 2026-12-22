@@ -121,6 +121,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ghostnote-orchestra"
+version = "1.0.0"
+dependencies = [
+ "ghostnote-kit",
+]
+
+[[package]]
 name = "ghostnote-presets"
 version = "0.1.0"
 dependencies = [

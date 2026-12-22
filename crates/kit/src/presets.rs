@@ -143,3 +143,26 @@ pub fn check(about: &'static About) {
     }
     assert!(Preset::new(about, &p).matches(&values));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sample::ABOUT;
+
+    #[test]
+    fn the_pack_of_the_sample_is_fine() {
+        check(&ABOUT);
+    }
+
+    #[test]
+    fn unknown_values_fall_back_to_the_default() {
+        let p = |tone: Value, amp: Value| {
+            let odd = |name: &str, v| (name.to_string(), v);
+            let values = vec![odd("Flanger", Value::Number(3.0)), odd("Tone", tone), odd("Amp", amp), odd("Volume", Value::Number(12.0))];
+            let p = ghostnote_presets::Preset { name: "Odd".into(), author: String::new(), category: String::new(), values };
+            Preset::new(&ABOUT, &p).values().map(|v| v.1).collect::<Vec<_>>()
+        };
+        assert_eq!(p(Value::Number(1e30), Value::Choice("Fuzz".into())), [Some(1.0), Some(0.0), None]);
+        assert_eq!(p(Value::Choice("Loud".into()), Value::Number(2.0)), [Some(0.5), Some(0.0), None]);
+    }
+}

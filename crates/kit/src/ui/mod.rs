@@ -925,3 +925,94 @@ impl Editor {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sample::ABOUT;
+
+    const TONE: usize = 0;
+
+    #[test]
+    fn a_list_opens_picks_and_closes() {
+        let mut e = editor();
+        for (y, value) in [(None, 0.0), (Some(1), 0.5), (Some(2), 1.0)] {
+            e.mouse_down(260.0, 111.0);
+            e.mouse_up();
+            let (id, b) = e.list.expect("an open list");
+            match y {
+                Some(i) => {
+                    let [x, y, ..] = line_box(b, 3, i);
+                    e.mouse_down(x + 5.0, y + 5.0);
+                }
+                None => e.mouse_down(900.0, 600.0),
+            }
+            e.mouse_up();
+            assert!(e.list.is_none());
+            assert_eq!(e.value(id), value);
+        }
+        e.mouse_down(205.0, 111.0);
+        assert_eq!(e.value(1), 0.5);
+    }
+
+    fn editor() -> Editor {
+        let shared = std::sync::Arc::new(crate::shared::Shared::new(ABOUT.params, ABOUT.view));
+        Editor::new(&ABOUT, Edits { shared, handler: Default::default() }, Fonts::embedded(), None)
+    }
+
+    #[test]
+    fn a_button_asks_once_and_only_if_released_on_it() {
+        let mut e = editor();
+        e.mouse_down(520.0, 24.0);
+        e.mouse_up();
+        assert!(e.menu_open());
+        let at = (0..WIDTH as i32).map(|x| (x as f32, picker::BOX[1] + 20.0));
+        let (x, y) = at.into_iter().find(|(x, y)| e.target(*x, *y) == Some(Target::Picker(Spot::Button(Button::Save)))).expect("a button");
+        e.mouse_down(x, y);
+        e.mouse_move(x, y + 100.0, false);
+        e.mouse_up();
+        assert_eq!(e.take_request(), None);
+        e.mouse_down(x, y);
+        e.mouse_up();
+        assert_eq!((e.take_request(), e.take_request()), (Some(Button::Save), None));
+    }
+
+    #[test]
+    fn the_mouse_and_the_wheel_redraw_the_picker() {
+        let mut e = editor();
+        e.mouse_down(520.0, 24.0);
+        e.mouse_up();
+        for i in 0..20 {
+            e.install(Some(&e.file(Button::Save, &format!("Sound {i}")).expect("a file")));
+        }
+        let settle = |e: &mut Editor| {
+            e.tick();
+            e.render(1.0);
+            assert_eq!(e.tick(), Changed::Nothing);
+        };
+        settle(&mut e);
+        e.wheel(500.0, 300.0, 2.0, false);
+        assert_eq!(e.tick(), Changed::All);
+        settle(&mut e);
+        e.mouse_move(90.0, 200.0, false);
+        assert_eq!(e.tick(), Changed::All);
+    }
+
+    #[test]
+    fn a_saved_sound_can_be_loaded_again() {
+        let mut e = editor();
+        e.edits.once(TONE, 0.123);
+        let text = e.file(Button::Save, "Mine").expect("a file");
+        e.install(Some(&text));
+        let id = Id { pack: 1, nth: 0 };
+        e.edits.once(TONE, 0.9);
+        e.load(id);
+        assert!((e.value(TONE) - 0.123).abs() < 1e-4);
+        assert_eq!(e.loaded().map(|p| p.name.as_str()), Some("Mine"));
+        // Installing something that sorts before it doesn't change what is loaded.
+        e.install(Some(&e.file(Button::Save, "Another").expect("a file")));
+        assert_eq!(e.loaded().map(|p| p.name.as_str()), Some("Mine"));
+        e.install(None);
+        e.install(Some("{}"));
+        assert!(e.render(1.0).is_some());
+    }
+}

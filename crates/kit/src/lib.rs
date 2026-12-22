@@ -10,6 +10,8 @@ pub mod params;
 #[cfg(not(target_family = "wasm"))]
 pub mod plugin;
 pub mod presets;
+#[cfg(test)]
+mod sample;
 pub mod shared;
 pub mod ui;
 pub mod web;
@@ -103,4 +105,53 @@ impl Time {
     pub fn at_tempo(tempo: f32) -> Self {
         Self { tempo, beat: None }
     }
+}
+
+/// Exports the functions a host calls to load the plugin described by a `static` [`About`].
+#[macro_export]
+macro_rules! vst3 {
+    ($about:path) => {
+        #[cfg(target_os = "windows")]
+        #[unsafe(no_mangle)]
+        extern "system" fn InitDll() -> bool {
+            true
+        }
+
+        #[cfg(target_os = "windows")]
+        #[unsafe(no_mangle)]
+        extern "system" fn ExitDll() -> bool {
+            $crate::ui::window::unregister(&$about);
+            true
+        }
+
+        #[cfg(target_os = "macos")]
+        #[unsafe(no_mangle)]
+        extern "system" fn bundleEntry(_bundle: *mut std::ffi::c_void) -> bool {
+            true
+        }
+
+        #[cfg(target_os = "macos")]
+        #[unsafe(no_mangle)]
+        extern "system" fn bundleExit() -> bool {
+            true
+        }
+
+        #[cfg(target_os = "linux")]
+        #[unsafe(no_mangle)]
+        extern "system" fn ModuleEntry(_library: *mut std::ffi::c_void) -> bool {
+            true
+        }
+
+        #[cfg(target_os = "linux")]
+        #[unsafe(no_mangle)]
+        extern "system" fn ModuleExit() -> bool {
+            true
+        }
+
+        #[cfg(not(target_family = "wasm"))]
+        #[unsafe(no_mangle)]
+        extern "system" fn GetPluginFactory() -> *mut std::ffi::c_void {
+            $crate::plugin::factory(&$about)
+        }
+    };
 }

@@ -532,3 +532,67 @@ fn arrange(about: &'static About) -> (Shelves, Vec<(usize, usize)>) {
     (shelves, places)
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::params::Values;
+    use crate::sample::ABOUT;
+
+    fn picker() -> Picker {
+        Picker::new(&ABOUT, None)
+    }
+
+    fn pack(name: &str, count: usize) -> String {
+        let values = Values::new(ABOUT.params);
+        let presets = (0..count).map(|i| ABOUT.capture(&format!("{name} {i}"), &values)).collect();
+        ghostnote_presets::write(&File::Pack(Pack { name: name.into(), author: "Ann".into(), presets }), ABOUT.id)
+    }
+
+    /// Clicks in the middle of a preset's sleeve.
+    fn click(p: &Picker, id: Id) -> Option<Spot> {
+        let [x, y, ..] = p.cell(id);
+        p.hit(BOX[0] + x + SIZE * 0.5, BOX[1] + TITLE + y + SIZE * 0.5)
+    }
+
+    #[test]
+    fn every_built_in_preset_has_its_own_place_without_scrolling() {
+        let p = picker();
+        assert_eq!(p.limit(), 0.0);
+        for id in p.ids() {
+            let [x, y, w, _] = p.cell(id);
+            assert!(x >= 0.0 && x + w <= BOX[2] && y >= 0.0 && y + SIZE <= VIEW, "{id:?}");
+            assert_eq!(click(&p, id), Some(Spot::Preset(id)));
+        }
+    }
+
+    #[test]
+    fn installed_packs_can_be_scrolled_to_and_clicked() {
+        let mut p = picker();
+        p.install(&pack("One", 30));
+        p.install(&pack("Two", 3));
+        assert_eq!(p.sounds.len(), 3);
+        for id in p.ids().collect::<Vec<_>>() {
+            p.scroll_to(0.0);
+            p.scroll_to(p.cell(id)[1] - 100.0);
+            assert_eq!(click(&p, id), Some(Spot::Preset(id)));
+        }
+        let share = p.share(2);
+        assert_eq!(p.hit(BOX[0] + share[0] + 5.0, BOX[1] + TITLE + share[1] + 5.0), Some(Spot::Button(Button::Share(2))));
+        p.wheel(1000.0);
+        assert_eq!(p.scroll, 0.0);
+        p.wheel(-1000.0);
+        assert_eq!(p.scroll, p.limit());
+        let last = Id { pack: 2, nth: 2 };
+        assert_eq!(p.step(Some(last), 1), Some(Id { pack: 0, nth: 0 }));
+        assert_eq!(p.step(Some(Id { pack: 0, nth: 0 }), -1), Some(last));
+    }
+
+    #[test]
+    fn a_shared_pack_installs_elsewhere() {
+        let mut p = picker();
+        p.install(&pack("One", 2));
+        let mut q = picker();
+        q.install(&p.shared(1, "Renamed").expect("a pack"));
+        assert_eq!((q.pack(1).name.as_str(), q.pack(1).author.as_str(), q.sounds[1].len()), ("Renamed", "Ann", 2));
+    }
+}

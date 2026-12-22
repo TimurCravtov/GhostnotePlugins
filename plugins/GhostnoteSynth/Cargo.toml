@@ -1,0 +1,18 @@
+[package]
+name = "ghostnote-synth"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Ghostnote Synth: a VST3 wavetable synthesizer for dubstep and everything around it"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ghostnote-kit.workspace = true
+tiny-skia.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+vst3.workspace = true

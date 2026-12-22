@@ -113,11 +113,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "ghostnote-kit"
+version = "0.0.0"
+dependencies = [
+ "ab_glyph",
+ "ghostnote-presets",
+ "tiny-skia",
+ "vst3",
+ "windows-sys",
+]
+
+[[package]]
 name = "ghostnote-presets"
 version = "0.1.0"
 dependencies = [
  "serde_json",
  "windows-sys",
+]
+
+[[package]]
+name = "ghostnote-synth"
+version = "0.1.0"
+dependencies = [
+ "ghostnote-kit",
+ "tiny-skia",
+ "vst3",
 ]
 
 [[package]]

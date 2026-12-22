@@ -1,0 +1,47 @@
+---
+// The download button, for the visitor's own system, with the other files below it.
+import Icon from "./Icon.astro";
+import { type Platform, type Plugin, megabytes, path, platformNames, repo } from "../data";
+interface Props { plugin: Plugin }
+const { plugin } = Astro.props;
+const offers = (Object.keys(platformNames) as Platform[]).filter((p) => plugin.downloads[p].length > 0);
+const archive = (name: string) => (/\.(zip)$/.test(name) ? "ZIP" : "installer");
+---
+{offers.length === 0 ? (
+  <div class="get">
+    <a class="btn" href={`${repo}/tree/main/plugins/${plugin.slug}#build`}>Build it from source</a>
+    <p class="note">Version {plugin.version} has no installers yet. They will be here once it is released.</p>
+  </div>
+) : (
+  <div class="get" data-get>
+    {offers.map((p, i) => {
+      const [first] = plugin.downloads[p];
+      return (
+        <div data-for={p} hidden={i > 0}>
+          <a class="btn main" href={first.url}><Icon name="download" />Download for {platformNames[p]}</a>
+        </div>
+      );
+    })}
+    <p class="note">
+      Version {plugin.version}, free.{" "}
+      {offers.map((p) => (
+        <span data-files={p}>
+          {platformNames[p]}: {plugin.downloads[p].map((f, k) => <>{k > 0 && ", "}<a href={f.url}>{archive(f.name)}</a> {megabytes(f.size)}</>)}.{" "}
+        </span>
+      ))}
+      <a href={path("install/")}>How to install</a>
+    </p>
+  </div>
+)}
+<style>
+  .get{display:grid;gap:10px;justify-items:start}
+  .note{font-size:14px;color:var(--sub);max-width:56ch}
+</style>
+<script>
+  const agent = navigator.userAgent;
+  const system = /Windows/.test(agent) ? "windows" : /Macintosh/.test(agent) ? "macos" : /Linux/.test(agent) && !/Android/.test(agent) ? "linux" : "";
+  for (const el of document.querySelectorAll("[data-get]")) {
+    const mine = el.querySelector(`[data-for="${system}"]`);
+    if (mine) el.querySelectorAll<HTMLElement>("[data-for]").forEach((d) => (d.hidden = d !== mine));
+  }
+</script>

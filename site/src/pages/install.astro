@@ -1,0 +1,29 @@
+---
+import Base from "../layouts/Base.astro";
+import { repo } from "../data";
+---
+<Base title="Install · Ghostnote Plugins" description="How to install and remove Ghostnote plugins on Windows, macOS and Linux.">
+  <div class="wrap section prose">
+    <h1>Install a plugin</h1>
+    <p>Close your DAW, run the installer, then open the DAW again. If the plugin does not show up, let the DAW rescan its VST3 plugins.</p>
+    <p>The installers are not signed with a paid certificate yet, so Windows and macOS ask before they run one.</p>
+
+    <h2>Windows</h2>
+    <p>Run the <code>setup.exe</code>. If SmartScreen appears, choose <b>More info</b>, then <b>Run anyway</b>. The plugin goes to <code>C:\Program Files\Common Files\VST3</code>. Remove it in Settings, under Installed apps.</p>
+    <p>Without the installer: unpack the ZIP and copy the <code>.vst3</code> folder there yourself.</p>
+
+    <h2>macOS</h2>
+    <p>Open the <code>.pkg</code>. When macOS blocks it, go to System Settings, Privacy &amp; Security, and choose <b>Open Anyway</b>. It works on Apple silicon and Intel, from macOS 11. The plugin goes to <code>/Library/Audio/Plug-Ins/VST3</code>; delete it there to remove it.</p>
+    <p>From the ZIP, copy the plugin to that folder and clear the download mark, or the DAW will refuse to load it:</p>
+    <pre><code>sudo xattr -dr com.apple.quarantine "/Library/Audio/Plug-Ins/VST3/Ghostnote Guitar.vst3"</code></pre>
+
+    <h2>Linux</h2>
+    <p>Unpack the archive and run its script. It installs to <code>~/.vst3</code>, or to <code>/usr/lib/vst3</code> with <code>--system</code>.</p>
+    <pre><code>tar xf Ghostnote-Guitar-*-linux-x64.tar.gz
+./Ghostnote-Guitar-*-linux-x64/install.sh</code></pre>
+    <p>Add <code>--uninstall</code> to remove it.</p>
+
+    <h2>Something went wrong?</h2>
+    <p>Tell us your system, your DAW and what happened: <a href={`${repo}/issues`}>open an issue</a>.</p>
+  </div>
+</Base>

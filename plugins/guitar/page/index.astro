@@ -1,0 +1,91 @@
+---
+// The page of Ghostnote Guitar. PluginPage adds the name, the download and the live demo.
+import { Image } from "astro:assets";
+import PluginPage from "@site/layouts/PluginPage.astro";
+import type { Plugin } from "@site/data";
+import single from "./media/clean-chime.png";
+import humbucker from "./media/crunch-rhythm.png";
+import hollow from "./media/jazz-box.png";
+import steel from "./media/steel-strum.png";
+import nylon from "./media/nylon-classical.png";
+import twelve from "./media/12-string-jangle.png";
+import bass from "./media/finger-bass.png";
+import presets from "./media/steel-strum-menu.png";
+interface Props { plugin: Plugin }
+
+const guitars = [
+  { name: "Single-coil", picture: single, text: "Bright and clear. Clean chime, funk, surf, blues." },
+  { name: "Humbucker", picture: humbucker, text: "Thick and quiet. Crunch, palm-muted chugs, leads." },
+  { name: "Hollow-body", picture: hollow, text: "Warm, with some of its wooden body. Jazz, rockabilly." },
+  { name: "Steel acoustic", picture: steel, text: "A dreadnought, strummed or fingerpicked." },
+  { name: "Nylon", picture: nylon, text: "Classical and bossa nova, played with the fingers." },
+  { name: "12-string", picture: twelve, text: "Strings in pairs, the lower four an octave apart." },
+  { name: "Bass", picture: bass, text: "Fingers, pick, mute or fuzz, through its own cabinet." },
+];
+---
+<PluginPage plugin={Astro.props.plugin} picture={single} alt="The Ghostnote Guitar window: a playable fretboard above knobs for strings, amp, playing and effects">
+  <section class="wrap section">
+    <div class="head">
+      <h2>Seven guitars, no samples</h2>
+      <p>Each string is calculated as you play: where it is picked, how hard, and how it rings through pickups or a wooden body. The download is about a megabyte.</p>
+    </div>
+    <ul class="guitars">
+      {guitars.map((g) => (
+        <li>
+          <Image src={g.picture} alt={`${g.name} guitar`} widths={[520, 1040, 2080]} sizes="(max-width:720px) 100vw, 530px" />
+          <h3>{g.name}</h3>
+          <p class="sub">{g.text}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="wrap section">
+    <div class="head"><h2>It plays chords the way a hand would</h2></div>
+    <dl>
+      <div><dt>Chords and strums</dt><dd>Send plain chords from your piano roll. They are laid out on the strings in shapes a hand can hold, and strummed down, up or both ways.</dd></div>
+      <div><dt>Palm mutes by velocity</dt><dd>With Mute soft on, quiet notes are muted and loud ones ring. One pattern can mix chugs and open chords.</dd></div>
+      <div><dt>Solo mode</dt><dd>One string at a time. Overlapping notes hammer on or slide, as fast as Glide says.</dd></div>
+      <div><dt>Doubled takes</dt><dd>Double plays the part twice, never quite the same, and spreads the takes left and right.</dd></div>
+      <div><dt>Low tunings</dt><dd>From standard down to Drop A, without changing the notes you wrote.</dd></div>
+      <div><dt>Amp and effects</dt><dd>Four amps, three cabinets, compressor, chorus, a delay in time with the song, and reverb.</dd></div>
+    </dl>
+  </section>
+
+  <section class="wrap section split">
+    <div class="head"><h2>21 presets to start from</h2><p>From Clean Chime and Metal Chug to Bossa Nylon and Fuzz Bass. Loading one never changes your tuning or volume.</p></div>
+    <Image src={presets} alt="The preset menu, with electric, acoustic and bass sounds" widths={[640, 1120, 2080]} sizes="(max-width:820px) 100vw, 640px" />
+  </section>
+
+  <section class="wrap section">
+    <div class="head"><h2>What you need</h2></div>
+    <table>
+      <tbody>
+        <tr><th>Format</th><td>VST3 instrument, 64-bit</td></tr>
+        <tr><th>Windows</th><td>Windows 10 or newer</td></tr>
+        <tr><th>macOS</th><td>macOS 11 or newer, Apple silicon and Intel. Your DAW shows the controls as a list; the guitar window is Windows only for now.</td></tr>
+        <tr><th>Linux</th><td>x86-64. Controls as a list, as on macOS.</td></tr>
+        <tr><th>MIDI</th><td>Notes, velocity, pitch bend (two semitones), mod wheel for vibrato, sustain pedal</td></tr>
+        <tr><th>Automation</th><td>All 39 parameters</td></tr>
+      </tbody>
+    </table>
+  </section>
+</PluginPage>
+<style>
+  .guitars{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 24px}
+  .guitars li:first-child{grid-column:1/-1}
+  /* Only the guitar out of the picture of the whole window: 204 of 634 units, 86 from the top. */
+  .guitars img{width:100%;aspect-ratio:1040/204;object-fit:cover;object-position:0 20%;border-radius:8px;border:1px solid var(--line)}
+  .guitars h3{margin-top:12px}
+  .guitars p{font-size:15px}
+  dl{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 40px}
+  dt{color:var(--hi);font-weight:600}
+  dd{margin:6px 0 0;font-size:15px}
+  .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:24px 48px;align-items:center}
+  .split img{border-radius:10px;border:1px solid var(--line-2)}
+  table{border-collapse:collapse;width:100%;max-width:820px}
+  th,td{text-align:left;vertical-align:top;padding:12px 0;border-top:1px solid var(--line)}
+  th{color:var(--sub);font-weight:500;width:130px;padding-right:20px}
+  @media (max-width:820px){dl{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}}
+  @media (max-width:560px){dl,.guitars{grid-template-columns:1fr}th{width:104px}}
+</style>

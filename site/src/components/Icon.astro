@@ -1,0 +1,9 @@
+---
+const shapes = {
+  download: '<path d="M12 3.5v12M7 11l5 5 5-5M4.5 20h15"/>',
+  play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/>',
+};
+interface Props { name: keyof typeof shapes; class?: string }
+---
+<svg class={Astro.props.class} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={shapes[Astro.props.name]} />

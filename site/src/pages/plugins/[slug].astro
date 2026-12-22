@@ -1,0 +1,11 @@
+---
+import { plugins } from "../../data";
+export function getStaticPaths() {
+  return plugins.map((plugin) => ({ params: { slug: plugin.slug }, props: { plugin } }));
+}
+const pages = import.meta.glob<{ default: any }>("../../../../plugins/*/page/index.astro", { eager: true });
+const { plugin } = Astro.props;
+const Page = pages[`../../../../plugins/${plugin.slug}/page/index.astro`]?.default;
+if (!Page) throw new Error(`plugins/${plugin.slug} needs a page/index.astro`);
+---
+<Page plugin={plugin} />

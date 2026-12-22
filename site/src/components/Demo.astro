@@ -1,0 +1,58 @@
+---
+// The plugin itself, running in the page. Shows `picture` until it has loaded, or where it can't.
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import Icon from "./Icon.astro";
+import { type Plugin, path } from "../data";
+interface Props { plugin: Plugin; picture: ImageMetadata; alt: string }
+const { plugin, picture, alt } = Astro.props;
+const demo = plugin.demo;
+const groups = [...new Set(demo?.presets.map((p) => p.group))];
+---
+{!demo ? <Image src={picture} alt={alt} widths={[640, 1120, 2080]} sizes="(max-width:1120px) 100vw, 1072px" class="alone" /> : (
+<div class="demo" data-demo data-wasm={path(`demo/${plugin.slug}.wasm`)} data-worklet={path("demo/worklet.js")}>
+  <div class="window" style={`aspect-ratio:${demo.width}/${demo.height}`}>
+    <Image src={picture} alt={alt} widths={[640, 1120, 2080]} sizes="(max-width:1120px) 100vw, 1072px" loading="eager" />
+    <canvas tabindex="0" role="application" aria-label={`${plugin.name}, playable. Letters A to P play notes, Z and X change the octave, Space starts and stops the phrase.`}></canvas>
+  </div>
+  <div class="bar">
+    <button class="btn main" data-play aria-pressed="false"><Icon name="play" class="i-play" /><Icon name="stop" class="i-stop" /><span data-label>Play</span></button>
+    <p data-status aria-live="polite">This is the plugin itself, running in your browser. Turn the knobs, or drag across the strings.</p>
+  </div>
+  <div class="sounds">
+    {groups.map((g) => (
+      <div role="group" aria-label={g}>
+        <span>{g}</span>
+        <div>{demo.presets.map((p) => p.group === g && <button data-preset aria-pressed="false">{p.name}</button>)}</div>
+      </div>
+    ))}
+  </div>
+</div>
+)}
+<style is:global>
+  .demo{display:grid;gap:18px}
+  .demo .window,.alone{border-radius:10px;overflow:hidden;border:1px solid var(--line-2);box-shadow:0 30px 80px -30px #000}
+  .demo .window{position:relative;background:#0f0f0f}
+  .demo .window>*{position:absolute;inset:0;width:100%;height:100%}
+  .demo canvas{opacity:0;outline-offset:-2px;-webkit-user-select:none;user-select:none}
+  .demo.ready canvas{opacity:1}
+  .demo.playing canvas{touch-action:none}
+  .demo .bar{display:flex;align-items:center;gap:16px}
+  .demo .bar .btn{min-width:104px}
+  .demo .bar p{font-size:14.5px;color:var(--sub)}
+  .demo .i-stop,.demo.playing .i-play{display:none}.demo.playing .i-stop{display:block}
+  .demo .sounds{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:18px}
+  .demo .sounds>div{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:baseline}
+  .demo .sounds span{font-size:13.5px;color:var(--sub)}
+  .demo .sounds>div>div{display:flex;flex-wrap:wrap;gap:6px}
+  .demo .sounds button{font:500 13.5px var(--font);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 11px;cursor:pointer}
+  .demo .sounds button:hover{background:var(--raised);color:var(--hi)}
+  .demo .sounds button[aria-pressed=true]{background:#3a3a3a;border-color:#555;color:var(--hi)}
+  @media (max-width:640px){
+    .demo .sounds>div{grid-template-columns:1fr;gap:6px}
+    .demo .sounds button{padding:9px 12px}
+  }
+</style>
+<script>
+  import "../scripts/demo";
+</script>

@@ -1,0 +1,49 @@
+/* Neutral greys like the plugins' own windows; violet only for the one thing to press. */
+:root{
+  --bg:#0f0f0f; --panel:#1b1b1b; --raised:#252525; --line:#2b2b2b; --line-2:#3c3c3c;
+  --hi:#eee; --text:#c7c7c7; --sub:#949494; --accent:#9a8cec; --accent-hi:#b8aef5;
+  --font:"Inter Variable",ui-sans-serif,system-ui,sans-serif; --wrap:1120px;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.6 var(--font);-webkit-font-smoothing:antialiased}
+img,canvas{display:block;max-width:100%;height:auto}
+h1,h2,h3{color:var(--hi);line-height:1.15;letter-spacing:-.022em;margin:0;font-weight:650;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,56px)} h2{font-size:clamp(24px,3vw,32px)} h3{font-size:17px;letter-spacing:-.01em}
+p{margin:0;text-wrap:pretty}
+a{color:var(--hi);text-underline-offset:3px;text-decoration-color:var(--line-2)}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--accent-hi);outline-offset:2px;border-radius:6px}
+code,pre{font:.88em/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{background:var(--raised);border-radius:4px;padding:.1em .35em}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;margin:0}
+pre code{background:none;padding:0}
+.wrap{max-width:var(--wrap);margin-inline:auto;padding-inline:24px}
+.section{padding-block:72px 0}
+.section>.head{display:grid;gap:10px;max-width:62ch;margin-bottom:28px}
+.lede{font-size:clamp(17px,1.6vw,19px);color:var(--text);max-width:58ch}
+.sub{color:var(--sub)}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:var(--raised);padding:8px 14px;z-index:9}
+
+.top{border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:6px 24px;min-height:60px;flex-wrap:wrap}
+.top a{text-decoration:none;color:var(--sub);font-size:14.5px;font-weight:500}
+.top a:hover,.top a[aria-current]{color:var(--hi)}
+.top .brand{display:flex;align-items:center;gap:10px;color:var(--hi);font-size:16px;font-weight:650;margin-right:auto}
+.top .brand img{width:28px;height:28px;border-radius:6px}
+.foot{margin-top:96px;border-top:1px solid var(--line);padding-block:28px 40px;font-size:14px;color:var(--sub)}
+.foot .wrap{display:flex;flex-wrap:wrap;gap:8px 24px}.foot p{margin-right:auto}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line-2);background:var(--raised);color:var(--hi);font:600 15px var(--font);text-decoration:none;cursor:pointer;transition:background .12s}
+.btn:hover{background:#303030}
+.btn.main{background:var(--accent);border-color:transparent;color:#14101f}
+.btn.main:hover{background:var(--accent-hi)}
+.btn svg{width:17px;height:17px;flex:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+.prose{max-width:68ch;display:grid;gap:16px}
+.prose h2{margin-top:28px;font-size:24px}
+.prose ul,.prose ol{margin:0;padding-left:20px;display:grid;gap:6px}
+@media (max-width:640px){.section{padding-top:52px}.wrap{padding-inline:18px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}

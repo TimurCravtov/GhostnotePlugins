@@ -1,0 +1,28 @@
+---
+import text from "../../../LICENSE?raw";
+import notice from "../../../NOTICE?raw";
+import Base from "../layouts/Base.astro";
+import { repo } from "../data";
+---
+<Base title="License · Ghostnote Plugins" description="Ghostnote plugins are free and open source under the Apache License 2.0, with attribution required.">
+  <div class="wrap section prose">
+    <h1>Free, with attribution</h1>
+    <p>The plugins are open source under the Apache License 2.0. This page sums it up; the license text below is what counts.</p>
+    <h2>Making music</h2>
+    <p>Your recordings are yours. Sell them, stream them, use them in films. You don't have to credit anyone.</p>
+    <h2>Passing on the plugins or their code</h2>
+    <p>You may share, change and sell them, also inside closed products. Attribution is required:</p>
+    <ul>
+      <li>Include the license and the notice below, for example in your About window or documentation.</li>
+      <li>Say which files you changed.</li>
+      <li>Don't use the Ghostnote name or logo as if your version came from us.</li>
+    </ul>
+    <h2>The notice to keep</h2>
+    <pre><code>{notice.trim()}</code></pre>
+    <h2>Other people's work inside</h2>
+    <p>Each download has the licenses of the libraries it uses, in the plugin's <code>Contents/Resources</code> folder. The <a href={repo}>source code</a> lists them too.</p>
+    <h2>Full text</h2>
+    <pre class="full" tabindex="0"><code>{text.trim()}</code></pre>
+  </div>
+</Base>
+<style>.full{max-height:420px;font-size:13px}</style>

@@ -1,0 +1,43 @@
+---
+import { Image, getImage } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import Base from "../layouts/Base.astro";
+import Download from "../components/Download.astro";
+import { path, plugins } from "../data";
+// Each plugin's page/cover.png stands for it here.
+const covers = import.meta.glob<{ default: ImageMetadata }>("../../../plugins/*/page/cover.png", { eager: true });
+const cover = (slug: string) => covers[`../../../plugins/${slug}/page/cover.png`].default;
+const og = await getImage({ src: cover(plugins[0].slug), width: 1200, format: "png" });
+---
+<Base title="Ghostnote Plugins: free, open-source VST3 plugins" description="Free, open-source VST3 plugins for Ghostnote and every other DAW. Try them in your browser before you install anything." image={og.src}>
+  <div class="wrap hero">
+    <h1>Free plugins you can play before you install them</h1>
+    <p class="lede">Open-source VST3 plugins from the makers of Ghostnote. They work in any DAW that loads VST3, and each one runs right here in your browser.</p>
+  </div>
+  {plugins.map((p) => (
+    <section class="wrap plugin">
+      <a class="shot" href={path(`plugins/${p.slug}/`)} aria-label={`${p.name}: try it`}>
+        <Image src={cover(p.slug)} alt={`The window of ${p.name}`} widths={[640, 1120, 2080]} sizes="(max-width:1120px) 100vw, 1072px" loading="eager" />
+      </a>
+      <div class="about">
+        <div>
+          <h2><a href={path(`plugins/${p.slug}/`)}>{p.name}</a></h2>
+          <p>{p.summary}</p>
+          <a class="btn" href={path(`plugins/${p.slug}/`)}>Play it in the browser</a>
+        </div>
+        <Download plugin={p} />
+      </div>
+    </section>
+  ))}
+</Base>
+<style>
+  .hero{display:grid;gap:16px;padding-block:64px 44px}
+  .hero h1{max-width:17ch}
+  .plugin{display:grid;gap:24px;margin-bottom:72px}
+  .shot{display:block;border-radius:10px;overflow:hidden;border:1px solid var(--line-2);box-shadow:0 30px 80px -30px #000}
+  .shot:hover{border-color:#666}
+  .about{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 56px}
+  .about>div:first-child{display:grid;gap:14px;justify-items:start}
+  h2 a{text-decoration:none}
+  @media (max-width:820px){.about{grid-template-columns:1fr}.hero{padding-block:40px 28px}}
+</style>

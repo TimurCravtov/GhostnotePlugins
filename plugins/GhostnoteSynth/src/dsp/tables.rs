@@ -48,8 +48,8 @@ fn basics(t: f32, x: f32) -> f32 {
     let saw = saw(x + 0.5);
     let square = if x < 0.5 { 0.8 } else { -0.8 };
     match t * 3.0 {
-        u if u < 1.0 => lerp(sin(x), -tri, u) * lerp(1.0, 1.0, u),
-        u if u < 2.0 => lerp(-tri, saw, u - 1.0),
+        u if u < 1.0 => lerp(sin(x), tri, u),
+        u if u < 2.0 => lerp(tri, saw, u - 1.0),
         u => lerp(saw, square, u - 2.0),
     }
 }
@@ -305,6 +305,15 @@ pub fn tables() -> &'static [Table] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_waves_keep_their_fundamental_on_the_way() {
+        for f in 0..FRAMES {
+            let w = tables()[0].waves(f as f32 / (FRAMES - 1) as f32, 0.0005);
+            let first: f32 = (0..512).map(|i| i as f32 / 512.0).map(|x| w.at(x) * sin(x)).sum::<f32>() / 256.0;
+            assert!(first > 0.35, "{f}: {first}");
+        }
+    }
 
     #[test]
     fn a_sine_stays_a_sine() {

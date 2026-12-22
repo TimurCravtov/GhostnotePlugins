@@ -50,6 +50,8 @@ pub struct Filter {
     tuning: [Tuning; 3],
     levels: [f32; 3],
     delay: f32,
+    /// Where the comb is on the way to `delay`, for each side; 0 when it hasn't started.
+    now: [f32; 2],
     feedback: f32,
     kind: usize,
 }
@@ -65,6 +67,7 @@ impl Filter {
             tuning: Default::default(),
             levels: [1.0; 3],
             delay: 0.0,
+            now: [0.0; 2],
             feedback: 0.0,
             kind: 0,
         }
@@ -73,7 +76,7 @@ impl Filter {
     pub fn clear(&mut self) {
         self.stages = Default::default();
         self.damp = [0.0; 2];
-        self.delay = 0.0;
+        self.now = [0.0; 2];
         self.comb.iter_mut().for_each(Line::clear);
     }
 
@@ -126,7 +129,10 @@ impl Filter {
             5 => x - t[0].k * s[0].run(x, &t[0]).1,
             6 => {
                 let line = &mut self.comb[side];
-                let back = line.read(self.delay - 1.0);
+                let now = &mut self.now[side];
+                // A jump would click.
+                *now = if *now == 0.0 { self.delay } else { *now + 0.02 * (self.delay - *now) };
+                let back = line.read(*now - 1.0);
                 self.damp[side] = flush(self.damp[side] + 0.55 * (back - self.damp[side]));
                 let y = x * 0.6 + self.damp[side] * self.feedback;
                 line.push(soft(y));

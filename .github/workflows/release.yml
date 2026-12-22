@@ -1,0 +1,124 @@
+name: Release
+
+# Releases a plugin when its version in plugins/<name>/Cargo.toml has no release yet.
+# To release: raise the version, add it to the plugin's CHANGELOG.md, push to main.
+#
+# Every platform is installed with its own installer and tested with pluginval before anything is
+# published. A platform that fails is left out, and the next run on main tries it again.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  PLUGINVAL: https://github.com/Tracktion/pluginval/releases/latest/download
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      builds: ${{ steps.plan.outputs.builds }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: plan
+        run: node scripts/releases.mjs && node scripts/plan.mjs >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.builds != '[]'
+    name: ${{ matrix.plugin }} (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.builds) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Get NSIS
+        if: runner.os == 'Windows'
+        run: test -f "/c/Program Files (x86)/NSIS/makensis.exe" || choco install nsis -y --no-progress
+
+      - run: node scripts/package.mjs ${{ matrix.plugin }}
+
+      - name: Install it and test it (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $plugin = "$env:CommonProgramFiles\VST3\${{ matrix.name }}.vst3"
+          $setup = Get-Item dist-plugins\*-setup.exe
+          $p = Start-Process $setup /S -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path $plugin)) { throw "The installer failed: $($p.ExitCode)" }
+          Invoke-WebRequest "$env:PLUGINVAL/pluginval_Windows.zip" -OutFile pluginval.zip
+          Expand-Archive pluginval.zip pluginval
+          $p = Start-Process pluginval\pluginval.exe "--strictness-level 8 --validate `"$plugin`"" -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { throw "pluginval failed: $($p.ExitCode)" }
+          Start-Process "$env:ProgramFiles\Ghostnote Plugins\${{ matrix.name }}\Uninstall.exe" /S -Wait
+          for ($i = 0; $i -lt 20 -and (Test-Path $plugin); $i++) { Start-Sleep 1 }
+          if (Test-Path $plugin) { throw "The uninstaller left the plugin behind" }
+
+      - name: Install it and test it (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          sudo installer -pkg dist-plugins/*.pkg -target /
+          plugin="/Library/Audio/Plug-Ins/VST3/${{ matrix.name }}.vst3"
+          codesign --verify --strict "$plugin"
+          lipo -info "$plugin/Contents/MacOS/${{ matrix.name }}"
+          curl -fsSL "$PLUGINVAL/pluginval_macOS.zip" -o pluginval.zip && unzip -q pluginval.zip
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --validate "$plugin"
+
+      - name: Install it and test it (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir unpacked && tar xzf dist-plugins/*.tar.gz -C unpacked && unpacked/*/install.sh
+          curl -fsSL "$PLUGINVAL/pluginval_Linux.zip" -o pluginval.zip && unzip -q pluginval.zip
+          xvfb-run -a ./pluginval --strictness-level 8 --validate "$HOME/.vst3/${{ matrix.name }}.vst3"
+          unpacked/*/install.sh --uninstall
+          test ! -e "$HOME/.vst3/${{ matrix.name }}.vst3"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.plugin }}-${{ matrix.platform }}
+          path: dist-plugins/*
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, build]
+    # Also when one platform failed: the others are worth having.
+    if: ${{ !cancelled() && needs.plan.outputs.builds != '[]' && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          path: built
+      - run: node scripts/publish.mjs built
+        env:
+          GH_TOKEN: ${{ github.token }}

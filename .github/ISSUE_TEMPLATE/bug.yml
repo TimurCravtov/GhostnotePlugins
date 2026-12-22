@@ -1,0 +1,16 @@
+name: Something is wrong
+description: A plugin, an installer or the website does not work as it should
+labels: [bug]
+body:
+  - type: input
+    id: plugin
+    attributes: { label: Plugin and version, placeholder: Ghostnote Guitar 1.0.0 }
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes: { label: System and DAW, placeholder: Windows 11, Ghostnote 1.0.0 }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: What you did, what you expected and what you got instead }
+    validations: { required: true }

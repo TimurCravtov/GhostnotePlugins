@@ -87,7 +87,7 @@ fn route_box(i: usize) -> [f32; 2] {
 }
 
 fn tab_box(i: usize) -> [f32; 4] {
-    [WIDTH * 0.25 * i as f32, TABS + 1.6, WIDTH * 0.25 - 1.2, 23.0]
+    [WIDTH * 0.25 * i as f32, TABS - 1.0, WIDTH * 0.25, 24.0]
 }
 
 fn step_box(i: usize) -> [f32; 4] {
@@ -157,6 +157,18 @@ impl Face for Orbs {
 
     fn back(&self, c: &mut Canvas, page: usize) {
         art::front(c);
+        for y in [ghostnote_kit::ui::TOP - 1.0, R2 - 4.5, TABS - 2.0, R3 - 4.5] {
+            art::groove(c, 0.0, y, WIDTH, false);
+        }
+        // The keys lie in a slot.
+        c.rect(0.0, KEYS - 5.0, WIDTH, HEIGHT - KEYS + 5.0, Ink::hex(0x040404));
+        art::spill(c, FILTER.at, FILTER.colors.0);
+        art::spill(c, LANE, art::LIME.0);
+        if page == 0 {
+            for (i, row) in GRAPHS[0].iter().enumerate() {
+                art::spill(c, graph(0, i).at, row.6.0);
+            }
+        }
         for (x, w) in [(12.0, 406.0), (424.0, 406.0)] {
             art::section(c, x, R1, w, H1, None);
         }
@@ -183,7 +195,7 @@ impl Face for Orbs {
             let [x, y, w, h] = tab_box(i);
             art::tab(c, [x, y, w, h], i == page, art::SNOW);
             let ink = if i == page { theme::TEXT_HI } else { theme::TEXT_SUB };
-            c.text(x + w * 0.5, y + h * 0.5 + 0.5, 11.5, i == page, Align::Center, ink, name);
+            c.text(x + w * 0.5, y + h * 0.5 - 1.5, 11.5, i == page, Align::Center, ink, name);
         }
         for black in [false, true] {
             for note in FIRST_KEY..=last_key() {
@@ -195,7 +207,7 @@ impl Face for Orbs {
         }
         for octave in 0..=WHITES as i32 / 7 {
             let ([x, y, w, h], _) = key_box(FIRST_KEY + octave * 12);
-            c.text(x + w * 0.5, y + h - 12.0, 8.5, true, Align::Center, Ink::hex(0x6a6a6a), &format!("C{}", octave + 1));
+            c.text(x + w * 0.5, y + h - 12.0, 8.5, true, Align::Center, Ink::hex(0x8a8a8a), &format!("C{}", octave + 1));
         }
     }
 
@@ -361,7 +373,7 @@ impl Face for Orbs {
             let at = s.view[view::LANE].clamp(0.0, 7.999);
             let i = at as usize;
             let [x, y, w, h] = step_box(i);
-            c.rect(x + 1.0, y + h - 2.0, w - 2.0, 2.0, art::LIME.0);
+            c.round(x + w * 0.5 - 9.0, y + h - 2.6, 18.0, 1.8, 0.9, art::LIME.0);
             c.rect(x + 1.0, y + 1.0, w - 2.0, h - 3.0, art::SNOW.alpha(0.04));
             art::step([x, y, w, h], s.values, i).0.dot(c, at.fract(), s.view[view::WOBBLE]);
             if self.page == 0 {

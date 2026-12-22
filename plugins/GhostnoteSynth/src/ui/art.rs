@@ -1,11 +1,12 @@
-//! What makes the window look the way it does: glowing waves, screens and keys. The front is plain and
-//! dark; light only comes from what sounds.
+//! What makes the window look the way it does: glowing waves, black glass and keys in one dark
+//! piece of metal.
 
 use std::f32::consts::{PI, TAU};
 
 use ghostnote_kit::params::Values;
 use ghostnote_kit::ui::paint::*;
-use ghostnote_kit::ui::{HEIGHT, TOP, WIDTH};
+use ghostnote_kit::ui::hardware::{led, pane};
+use ghostnote_kit::ui::{HEIGHT, WIDTH};
 use tiny_skia::{PathBuilder, Pixmap, PixmapPaint, Transform};
 
 use crate::dsp::tables::{FRAMES, POINTS, tables};
@@ -21,60 +22,82 @@ pub const SNOW: Ink = Ink::hex(0xf4f4f4);
 const WHITE: Ink = Ink::hex(0xffffff);
 const BLACK: Ink = Ink::hex(0x000000);
 
-/// The front that everything is set into.
+/// The front, one piece of blasted metal with soft light from above.
 pub fn front(c: &mut Canvas) {
-    if let Some(p) = rounded(0.0, 0.0, WIDTH, TOP - 1.0, 0.0) {
-        c.fill_with(&p, linear(0.0, 0.0, 0.0, TOP, &[(0.0, Ink::hex(0x2a2a2a)), (1.0, Ink::hex(0x1b1b1b))]), None);
+    c.rect(0.0, 0.0, WIDTH, HEIGHT, Ink::hex(0x1b1b1b));
+    if let Some(p) = rounded(0.0, 0.0, WIDTH, HEIGHT, 0.0) {
+        c.fill_with(&p, radial(WIDTH * 0.42, -260.0, 1000.0, &[(0.0, WHITE.alpha(0.17)), (0.55, WHITE.alpha(0.05)), (1.0, WHITE.alpha(0.0))], 1.0), None);
     }
-    c.rect(0.0, 0.0, WIDTH, 0.8, WHITE.alpha(0.14));
-    c.rect(0.0, TOP - 1.0, WIDTH, HEIGHT - TOP + 1.0, BLACK);
-}
-
-/// A section of the front. Sections meet in a narrow seam and reach the edges of the window. `lit`
-/// marks its title.
-pub fn section(c: &mut Canvas, x: f32, y: f32, w: f32, h: f32, lit: Option<Ink>) {
-    let (left, right) = (if x < 13.0 { 0.0 } else { x - 3.4 }, if x + w > WIDTH - 13.0 { WIDTH } else { x + w + 3.4 });
-    let (y, h, w) = (y - 3.4, h + 6.8, right - left);
-    let Some(p) = rounded(left, y, w, h, 1.5) else { return };
-    c.fill_with(&p, linear(left, y, left, y + h, &[(0.0, Ink::hex(0x2b2b2b)), (0.25, Ink::hex(0x242424)), (1.0, Ink::hex(0x1c1c1c))]), None);
-    c.rect(left + 1.0, y, w - 2.0, 0.8, WHITE.alpha(0.13));
-    c.rect(left, y + h - 0.8, w, 0.8, BLACK.alpha(0.5));
-    if let Some(ink) = lit {
-        c.rect(x + 8.0, y + 12.4, 2.4, 10.0, ink);
+    // Its grain is as fine as the picture allows.
+    let mut seed = 0x9E37_79B9u32;
+    for pixel in c.pm.data_mut().chunks_exact_mut(4) {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        let by = (seed >> 24) as i32 % 7 - 3;
+        for v in &mut pixel[..3] {
+            *v = (*v as i32 + by).clamp(0, 255) as u8;
+        }
     }
 }
 
-/// The tabs grow out of the section below them.
-pub fn tab(c: &mut Canvas, [x, y, w, h]: [f32; 4], open: bool, ink: Ink) {
-    let (top, low) = if open { (0x313131, 0x2b2b2b) } else { (0x1a1a1a, 0x121212) };
-    if let Some(p) = rounded(x, y, w, h + 3.0, 2.0) {
-        c.fill_with(&p, linear(x, y, x, y + h, &[(0.0, Ink::hex(top)), (1.0, Ink::hex(low))]), None);
-    }
-    if open {
-        c.rect(x, y, w, 1.8, ink);
+/// A line milled into the front, across it or down.
+pub fn groove(c: &mut Canvas, x: f32, y: f32, length: f32, down: bool) {
+    if down {
+        c.rect(x, y, 1.0, length, BLACK.alpha(0.75));
+        c.rect(x + 1.0, y, 0.6, length, WHITE.alpha(0.09));
     } else {
-        c.rect(x + 1.0, y, w - 2.0, 0.7, WHITE.alpha(0.07));
-        c.rect(x, y + h - 0.6, w, 1.4, BLACK);
+        c.rect(x, y, length, 1.0, BLACK.alpha(0.75));
+        c.rect(x, y + 1.0, length, 0.6, WHITE.alpha(0.09));
     }
 }
 
-/// A screen set into the front, with a grid of `columns` by `rows`.
-fn screen(c: &mut Canvas, [x, y, w, h]: [f32; 4], columns: usize, rows: usize) {
-    c.round(x - 0.5, y, w + 1.0, h + 1.2, 3.0, WHITE.alpha(0.12));
-    c.round(x - 1.0, y - 1.0, w + 2.0, h + 1.6, 3.0, BLACK);
-    let Some(p) = rounded(x, y, w, h, 2.0) else { return };
-    c.fill_with(&p, linear(x, y, x, y + h, &[(0.0, Ink::hex(0x050505)), (0.2, Ink::hex(0x0b0b0b)), (1.0, Ink::hex(0x101010))]), None);
-    for i in 1..columns {
-        c.rect(x + w * i as f32 / columns as f32, y + 1.0, 0.6, h - 2.0, WHITE.alpha(0.055));
+/// A section of the front. A groove parts it from the next one, a light marks its title.
+pub fn section(c: &mut Canvas, x: f32, y: f32, w: f32, h: f32, lit: Option<Ink>) {
+    if x + w < WIDTH - 13.0 {
+        groove(c, x + w + 3.5, y + 6.0, h - 12.0, true);
     }
-    for i in 1..rows {
-        c.rect(x + 1.0, y + h * i as f32 / rows as f32, w - 2.0, 0.6, WHITE.alpha(0.055));
+    if let Some(ink) = lit {
+        led(c, x + 9.5, y + 14.0, ink);
+    }
+}
+
+/// A tab is a word; the open one has a light below it.
+pub fn tab(c: &mut Canvas, [x, y, w, h]: [f32; 4], open: bool, ink: Ink) {
+    if !open {
+        return;
+    }
+    let (left, y) = (x + w * 0.5 - 20.0, y + h - 1.8);
+    for (more, light) in [(5.0, 0.05), (3.0, 0.09), (1.4, 0.2)] {
+        c.round(left - more, y - more, 40.0 + more * 2.0, 2.0 + more * 2.0, 9.0, ink.alpha(light));
+    }
+    c.round(left, y, 40.0, 2.0, 1.0, ink);
+}
+
+/// Light from a screen on the front around it.
+pub fn spill(c: &mut Canvas, [x, y, w, h]: [f32; 4], ink: Ink) {
+    const REACH: usize = 16;
+    for i in 0..REACH {
+        let by = i as f32 + 0.5;
+        let light = (1.0 - by / REACH as f32).powi(2) * 0.1;
+        c.outline(x - by, y - by, w + by * 2.0, h + by * 2.0, 7.0 + by, 1.1, ink.alpha(light));
+    }
+}
+
+/// A screen in the front, with a grid of `columns` by `rows`.
+fn screen(c: &mut Canvas, [x, y, w, h]: [f32; 4], columns: usize, rows: usize) {
+    pane(c, x, y, w, h, 7.0);
+    for i in 1..columns {
+        for k in 1..rows {
+            c.circle(x + w * i as f32 / columns as f32, y + h * k as f32 / rows as f32, 0.6, WHITE.alpha(0.16));
+        }
     }
 }
 
 /// The screen behind an orb.
 pub fn scope(c: &mut Canvas, orb: &Orb) {
     let b = [orb.x - 88.0, orb.y - 92.0, 176.0, 184.0];
+    spill(c, b, orb.colors.1);
     screen(c, b, 0, 0);
     for i in 0..4 {
         c.ring(orb.x, orb.y, INNER + (OUTER - INNER) * i as f32 / 3.0, 0.6, WHITE.alpha(0.05));
@@ -409,19 +432,16 @@ pub fn arp(v: &Values) -> impl Fn(f32) -> f32 {
 
 pub fn key(c: &mut Canvas, [x, y, w, h]: [f32; 4], black: bool, lit: Option<Pair>) {
     if black {
-        // Its shadow falls on the keys below, longer the higher it stands.
-        c.round(x - 0.6, y - 2.0, w + 4.0, h + if lit.is_some() { 3.0 } else { 6.0 }, 2.0, BLACK.alpha(0.5));
-        c.round(x - 1.0, y - 2.0, w + 2.0, h + 3.0, 2.0, BLACK);
-        let front = if lit.is_some() { 2.5 } else { 6.0 };
-        let (side, a, b) = lit.map_or((Ink::hex(0x141414), Ink::hex(0x1f1f1f), Ink::hex(0x373737)), |(l, m)| (m.mix(BLACK, 0.55), m, l));
-        c.round(x, y - 2.0, w, h + 2.0, 1.6, side);
-        if let Some(p) = rounded(x + 1.8, y - 2.0, w - 3.6, h + 1.0 - front, 1.6) {
-            c.fill_with(&p, linear(x, y, x, y + h - front, &[(0.0, a), (0.85, b), (1.0, b.mix(WHITE, 0.12))]), None);
-        }
+        c.round(x - 1.2, y - 4.0, w + 4.4, h + 8.0, 4.0, BLACK.alpha(0.22));
+        c.round(x - 0.8, y - 4.0, w + 2.4, h + 6.0, 3.5, BLACK.alpha(0.4));
+        let (side, a, b) = lit.map_or((Ink::hex(0x0b0b0b), Ink::hex(0x1d1d1d), Ink::hex(0x2d2d2d)), |(l, m)| (m.mix(BLACK, 0.5), m, l));
+        c.round(x, y - 4.0, w, h + 4.0, 3.0, side);
+        let Some(p) = rounded(x + 1.4, y - 4.0, w - 2.8, h - 0.5, 2.4) else { return };
+        c.fill_with(&p, linear(x, y, x, y + h, &[(0.0, a), (1.0, b)]), None);
+        c.rect(x + 3.0, y + h - 5.4, w - 6.0, 0.7, WHITE.alpha(0.22));
     } else {
-        let Some(p) = rounded(x + 0.5, y - 2.0, w - 1.0, h + 1.0, 1.8) else { return };
-        let (top, low) = lit.map_or((Ink::hex(0x8f8f8f), Ink::hex(0xd6d6d6)), |(l, m)| (m, l));
-        c.fill_with(&p, linear(x, y, x, y + h, &[(0.0, top.mix(BLACK, 0.45)), (0.16, top), (0.9, low), (0.93, low.mix(BLACK, 0.18)), (1.0, low.mix(BLACK, 0.42))]), None);
-        c.rect(x + 0.9, y, 0.7, h - 6.0, WHITE.alpha(0.16));
+        let Some(p) = rounded(x + 0.6, y - 4.0, w - 1.2, h + 1.5, 3.5) else { return };
+        let (top, low) = lit.map_or((Ink::hex(0xdadada), Ink::hex(0xf0f0f0)), |(l, m)| (m, l));
+        c.fill_with(&p, linear(x, y, x, y + h, &[(0.0, top.mix(BLACK, 0.55)), (0.08, top.mix(BLACK, 0.12)), (0.2, top), (0.93, low), (0.955, low.mix(BLACK, 0.12)), (1.0, low.mix(BLACK, 0.3))]), None);
     }
 }

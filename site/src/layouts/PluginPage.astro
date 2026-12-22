@@ -1,16 +1,17 @@
 ---
 // The frame around a plugin's own page: name, download and demo. The rest is up to the plugin.
 import type { ImageMetadata } from "astro";
-import { getImage } from "astro:assets";
 import Base from "./Base.astro";
 import Demo from "../components/Demo.astro";
 import Download from "../components/Download.astro";
 import { type Plugin, repo } from "../data";
 interface Props { plugin: Plugin; picture: ImageMetadata; alt: string }
 const { plugin, picture, alt } = Astro.props;
-const og = await getImage({ src: picture, width: 1200, format: "png" });
+// Drawn by `npm run og`.
+const cards = import.meta.glob<{ default: ImageMetadata }>("../../../plugins/*/page/og.png", { eager: true });
+const og = cards[`../../../plugins/${plugin.folder}/page/og.png`]?.default;
 ---
-<Base title={`${plugin.name}: ${plugin.tagline}`} description={plugin.summary} image={og.src}>
+<Base title={`${plugin.name}: ${plugin.tagline}`} description={plugin.summary} image={og?.src} imageAlt={`${plugin.name}: ${plugin.tagline}`}>
   <div class="wrap intro">
     <div>
       <p class="sub">{plugin.formats.join(", ")} {plugin.kind.toLowerCase()}</p>

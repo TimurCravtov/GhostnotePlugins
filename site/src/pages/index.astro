@@ -1,5 +1,5 @@
 ---
-import { Image, getImage } from "astro:assets";
+import { Image } from "astro:assets";
 import type { ImageMetadata } from "astro";
 import Base from "../layouts/Base.astro";
 import Download from "../components/Download.astro";
@@ -7,9 +7,8 @@ import { path, plugins } from "../data";
 // Each plugin's page/cover.png stands for it here.
 const covers = import.meta.glob<{ default: ImageMetadata }>("../../../plugins/*/page/cover.png", { eager: true });
 const cover = (folder: string) => covers[`../../../plugins/${folder}/page/cover.png`].default;
-const og = await getImage({ src: cover(plugins[0].folder), width: 1200, format: "png" });
 ---
-<Base title="Ghostnote Plugins: free, open-source VST3 plugins" description="Free, open-source VST3 plugins for Ghostnote and every other DAW. Try them in your browser before you install anything." image={og.src}>
+<Base title="Ghostnote Plugins: free, open-source VST3 plugins" description="Free, open-source VST3 plugins for Ghostnote and every other DAW. Try them in your browser before you install anything.">
   <div class="wrap hero">
     <h1>Free plugins you can play before you install them</h1>
     <p class="lede">Open-source VST3 plugins from the makers of Ghostnote. They work in any DAW that loads VST3, and each one runs right here in your browser.</p>

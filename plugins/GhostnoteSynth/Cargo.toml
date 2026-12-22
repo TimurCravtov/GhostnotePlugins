@@ -13,6 +13,3 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 ghostnote-kit.workspace = true
 tiny-skia.workspace = true
-
-[target.'cfg(not(target_family = "wasm"))'.dependencies]
-vst3.workspace = true

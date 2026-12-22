@@ -13,8 +13,8 @@ use ghostnote_kit::ui::paint::*;
 use ghostnote_kit::ui::{Control, Face, HEIGHT, Kind, Own, Scene, WIDTH, inside};
 
 use crate::dsp::engine::view;
-use crate::params::{COUNTS, P, PARAMS, ROUTES, STEPS};
-use art::{Orb, Pair, Rings};
+use crate::params::{P, ROUTES};
+use art::{Dial, Orb, Pair, Rings};
 
 /// Rows of plates.
 const R1: f32 = 48.0;
@@ -35,17 +35,10 @@ const ORBS: [Orb; 2] = [
 const POSITIONS: [P; 2] = [P::APosition, P::BPosition];
 const TABLE: [P; 2] = [P::ATable, P::BTable];
 
-const FILTER_GLASS: [f32; 4] = [24.0, R2 + 51.0, 130.0, 58.0];
+const FILTER: Dial = Dial::named([19.0, R2 + 6.0, 106.0, H2 - 12.0], art::ROSE);
 const LANE: [f32; 4] = [534.0, R2 + 12.0, 480.0, 70.0];
 const ENVELOPES: [Pair; 2] = [art::EMBER, art::LIME];
-const LFOS: [Pair; 2] = [art::REEF, art::ROSE];
-/// The colours that mark the sections of each page.
-const TINTS: [&[Ink]; 4] = [
-    &[art::EMBER.0, art::LIME.0, art::REEF.0, art::ROSE.0],
-    &[art::LIME.0, art::LIME.0],
-    &[art::EMBER.1, art::EMBER.0, art::REEF.0, art::REEF.1],
-    &[art::LIME.0, art::SNOW],
-];
+const LFOS: [P; 2] = [P::Lfo1Shape, P::Lfo2Shape];
 const PAGES: [&str; 4] = ["Envelopes and LFOs", "Routes and macros", "Effects", "Arp and voice"];
 
 /// Parts of the window that aren't controls.
@@ -102,19 +95,26 @@ fn step_box(i: usize) -> [f32; 4] {
     [LANE[0] + w * i as f32, LANE[1], w, LANE[3]]
 }
 
-/// The boxes of the displays on the first page: two envelopes, two LFOs.
-fn graph(i: usize) -> [f32; 4] {
-    let x = 12.0 + 254.0 * i as f32;
-    if i < 2 { [x + 74.0, R3 + 8.0, 164.0, 26.0] } else { [x + 14.0, R3 + 26.0, 226.0, 56.0] }
+/// The orbs of a page: name, left edge of the section, colours.
+const DIALS: [&[(&str, f32, Pair)]; 4] = [
+    &[("Amp", 12.0, art::EMBER), ("Mod", 316.0, art::LIME), ("LFO 1", 620.0, art::REEF), ("LFO 2", 828.0, art::ROSE)],
+    &[],
+    &[("Dirt", 12.0, art::ROSE), ("Body", 290.0, art::EMBER), ("Delay", 546.0, art::REEF), ("Reverb", 824.0, DEEP)],
+    &[("Arp", 12.0, art::LIME)],
+];
+const DEEP: Pair = (art::REEF.1, art::REEF.0);
+
+fn dial(page: usize, i: usize) -> Dial {
+    Dial::named([DIALS[page][i].1 + 7.0, R3 + 7.0, 98.0, H3 - 14.0], DIALS[page][i].2)
 }
 
 /// The plates of a page: title, left edge, width.
 fn plates(page: usize) -> &'static [(&'static str, f32, f32)] {
     match page {
-        0 => &[("Amp", 12.0, 250.0), ("Mod", 266.0, 250.0), ("LFO 1", 520.0, 250.0), ("LFO 2", 774.0, 254.0)],
+        0 => &[("", 12.0, 296.0), ("", 316.0, 296.0), ("", 620.0, 200.0), ("", 828.0, 200.0)],
         1 => &[("", 12.0, 780.0), ("Macros", 800.0, 228.0)],
-        2 => &[("Distortion", 12.0, 270.0), ("Body", 290.0, 230.0), ("Delay", 528.0, 270.0), ("Reverb", 806.0, 222.0)],
-        _ => &[("Arpeggiator", 12.0, 560.0), ("Voice", 580.0, 448.0)],
+        2 => &[("", 12.0, 270.0), ("", 290.0, 248.0), ("", 546.0, 270.0), ("", 824.0, 204.0)],
+        _ => &[("", 12.0, 560.0), ("Voice", 580.0, 448.0)],
     }
 }
 
@@ -153,13 +153,17 @@ impl Face for Orbs {
         }
         art::section(c, RIGHT, R1, 192.0, H1, Some(art::SNOW));
         c.text(RIGHT + 20.0, R1 + 14.0, 10.5, true, Align::Left, theme::TEXT, "Sub, noise, volume");
-        art::section(c, 12.0, R2, 406.0, H2, Some(art::ROSE.0));
-        c.text(32.0, R2 + 14.0, 10.5, true, Align::Left, theme::TEXT, "Filter");
+        art::section(c, 12.0, R2, 406.0, H2, None);
+        FILTER.screen(c);
         art::section(c, 424.0, R2, 604.0, H2, Some(art::LIME.0));
         c.text(444.0, R2 + 14.0, 10.5, true, Align::Left, theme::TEXT, "Wobble");
-        for (i, (title, x, w)) in plates(page).iter().enumerate() {
-            art::section(c, *x, R3, *w, H3, (!title.is_empty()).then_some(TINTS[page][i]));
+        for (title, x, w) in plates(page) {
+            art::section(c, *x, R3, *w, H3, (!title.is_empty()).then_some([art::LIME.0, art::SNOW][page / 3]));
             c.text(x + 20.0, R3 + 14.0, 10.5, true, Align::Left, theme::TEXT, title);
+        }
+        art::lane(c, LANE);
+        for i in 0..DIALS[page].len() {
+            dial(page, i).screen(c);
         }
         for (i, name) in PAGES.iter().enumerate() {
             let [x, y, w, h] = tab_box(i);
@@ -207,8 +211,8 @@ impl Face for Orbs {
         knobs(&mut all, RIGHT + 8.0, R1 + 104.0, 59.0, art::SNOW, &[P::NoiseColor, P::NoiseLevel]);
         all.push(knob(P::Volume as usize, RIGHT + 126.0, R1 + 104.0, 58.0, art::SNOW));
 
-        all.push(list(P::Filter as usize, 24.0, R2 + 25.0, 130.0));
-        knobs(&mut all, 164.0, R2 + 18.0, 61.0, art::ROSE.0, &[P::Cutoff, P::Resonance, P::Drive, P::KeyTrack]);
+        all.push(list(P::Filter as usize, 140.0, R2 + 12.0, 262.0));
+        knobs(&mut all, 134.0, R2 + 24.0, 68.0, art::ROSE.0, &[P::Cutoff, P::Resonance, P::Drive, P::KeyTrack]);
 
         all.push(list(P::WobbleShape as usize, 440.0, R2 + 30.0, 84.0));
         all.push(list(P::WobbleStep as usize, 440.0, R2 + 58.0, 84.0));
@@ -219,11 +223,11 @@ impl Face for Orbs {
 
         match page {
             0 => {
-                knobs(&mut all, 22.0, R3 + 26.0, 57.0, ENVELOPES[0].0, &[P::AmpAttack, P::AmpDecay, P::AmpSustain, P::AmpRelease]);
-                knobs(&mut all, 276.0, R3 + 26.0, 57.0, ENVELOPES[1].0, &[P::ModAttack, P::ModDecay, P::ModSustain, P::ModRelease]);
-                for (x, first) in [(534.0, P::Lfo1Shape), (788.0, P::Lfo2Shape)] {
+                knobs(&mut all, 119.0, R3 + 17.0, 46.5, ENVELOPES[0].0, &[P::AmpAttack, P::AmpDecay, P::AmpSustain, P::AmpRelease]);
+                knobs(&mut all, 423.0, R3 + 17.0, 46.5, ENVELOPES[1].0, &[P::ModAttack, P::ModDecay, P::ModSustain, P::ModRelease]);
+                for (x, first) in [(732.0, P::Lfo1Shape), (940.0, P::Lfo2Shape)] {
                     for i in 0..3 {
-                        all.push(list(at(first, i), x + 76.0 * i as f32, R3 + 92.0, 74.0));
+                        all.push(list(at(first, i), x, R3 + 23.0 + 30.0 * i as f32, 80.0));
                     }
                 }
             }
@@ -237,21 +241,22 @@ impl Face for Orbs {
                 knobs(&mut all, 808.0, R3 + 22.0, 53.0, art::LIME.0, &[P::Macro1, P::Macro2, P::Macro3, P::Macro4]);
             }
             2 => {
-                let y = R3 + 22.0;
-                all.push(Control { id: P::DistMode as usize, area: [22.0, y - 7.0, 84.0, 92.0], kind: Kind::Switch { titled: false } });
-                knobs(&mut all, 108.0, y, 80.0, art::EMBER.1, &[P::DistDrive, P::DistMix]);
-                knobs(&mut all, 300.0, y, 70.0, art::EMBER.0, &[P::Squash, P::Chorus, P::Width]);
-                all.push(knob(P::DelayMix as usize, 538.0, y, 82.0, art::REEF.0));
-                all.push(Control { id: P::DelayTime as usize, area: [622.0, y, 82.0, 92.0], kind: Kind::Pick });
-                all.push(knob(P::DelayFeedback as usize, 706.0, y, 82.0, art::REEF.0));
-                knobs(&mut all, 818.0, y, 98.0, art::REEF.1, &[P::ReverbMix, P::ReverbSize]);
+                let y = R3 + 17.0;
+                all.push(Control { id: P::DistMode as usize, area: [116.0, y, 70.0, 92.0], kind: Kind::Switch { titled: false } });
+                knobs(&mut all, 186.0, y, 47.0, art::ROSE.0, &[P::DistDrive, P::DistMix]);
+                knobs(&mut all, 396.0, y, 47.0, art::EMBER.0, &[P::Squash, P::Chorus, P::Width]);
+                all.push(knob(P::DelayMix as usize, 651.0, y, 46.0, art::REEF.0));
+                all.push(Control { id: P::DelayTime as usize, area: [697.0, y, 70.0, 92.0], kind: Kind::Pick });
+                all.push(knob(P::DelayFeedback as usize, 767.0, y, 47.0, art::REEF.0));
+                knobs(&mut all, 929.0, y, 48.0, art::REEF.1, &[P::ReverbMix, P::ReverbSize]);
             }
             _ => {
-                let y = R3 + 22.0;
+                let y = R3 + 17.0;
                 for (i, p) in [P::ArpMode, P::ArpRate].into_iter().enumerate() {
-                    all.push(Control { id: p as usize, area: [24.0 + 106.0 * i as f32, y, 106.0, 92.0], kind: Kind::Pick });
+                    all.push(Control { id: p as usize, area: [122.0 + 104.0 * i as f32, y, 104.0, 92.0], kind: Kind::Pick });
                 }
-                knobs(&mut all, 236.0, y, 106.0, art::LIME.0, &[P::ArpOctaves, P::ArpGate, P::ArpSwing]);
+                knobs(&mut all, 334.0, y, 76.0, art::LIME.0, &[P::ArpOctaves, P::ArpGate, P::ArpSwing]);
+                let y = R3 + 22.0;
                 all.push(Control { id: P::Mode as usize, area: [592.0, y, 106.0, 92.0], kind: Kind::Switch { titled: false } });
                 knobs(&mut all, 698.0, y, 106.0, art::SNOW, &[P::Glide, P::BendRange, P::Tune]);
             }
@@ -297,20 +302,31 @@ impl Face for Orbs {
         for (i, r) in ORBS.iter().enumerate() {
             r.draw(c, &mut rings[i], s.values.choice(TABLE[i]), self.live(TABLE[i] as usize, s.values));
         }
-        art::filter(c, FILTER_GLASS, s.values);
-        art::lane(c, LANE, s.values);
+        let v = s.values;
+        let filter = art::response(v);
+        FILTER.draw(c, v.choice(P::Filter) != 0, "Filter", |t| filter(art::mirrored(t)));
+        for i in 0..8 {
+            let (dial, wave) = art::step(step_box(i), v, i);
+            dial.draw(c, true, "", wave);
+        }
+        for (i, (name, ..)) in DIALS[self.page].iter().enumerate() {
+            let on = |p: P| v.plain(p) > 0.0;
+            let dial = dial(self.page, i);
+            match (self.page, i) {
+                (0, 0) => dial.draw(c, true, name, art::envelope(v, P::AmpAttack as usize)),
+                (0, 1) => dial.draw(c, true, name, art::envelope(v, P::ModAttack as usize)),
+                (0, _) => dial.draw(c, true, name, art::lfo(v.choice(LFOS[i - 2]))),
+                (2, 0) => dial.draw(c, on(P::DistMix), name, art::distortion(v)),
+                (2, 1) => dial.draw(c, true, name, art::body(v)),
+                (2, 2) => dial.draw(c, on(P::DelayMix), name, art::echoes(v)),
+                (2, _) => dial.draw(c, on(P::ReverbMix), name, art::tail(v)),
+                _ => dial.draw(c, v.choice(P::ArpMode) != 0, name, art::arp(v)),
+            }
+        }
         if self.page == 1 {
             for i in 0..ROUTES {
                 let [x, y] = route_box(i);
                 art::cable(c, x + 4.0, y + 15.0, y + 41.0, s.values.choice(at(P::Source1, i * 3)) != 0);
-            }
-        }
-        if self.page == 0 {
-            for (i, first) in [P::AmpAttack, P::ModAttack].into_iter().enumerate() {
-                art::envelope(c, graph(i), s.values, first as usize, ENVELOPES[i]);
-            }
-            for (i, first) in [P::Lfo1Shape, P::Lfo2Shape].into_iter().enumerate() {
-                art::lfo(c, graph(i + 2), s.values.choice(first), LFOS[i]);
             }
         }
     }
@@ -326,20 +342,21 @@ impl Face for Orbs {
         }
         if sounding {
             if s.values.choice(P::Filter) != 0 {
-                let [x, y, w, h] = FILTER_GLASS;
-                let at = x + 4.0 + (w - 8.0) * s.view[view::CUTOFF];
-                c.line(at, y + 4.0, at, y + h - 4.0, 1.4, art::SNOW.alpha(0.7));
+                let at = s.view[view::CUTOFF].clamp(0.0, 1.0);
+                FILTER.dot(c, at * 0.5, art::response(s.values)(at));
+                FILTER.dot(c, 1.0 - at * 0.5, art::response(s.values)(at));
             }
-            let [x, y, w, h] = LANE;
-            let at = x + w * s.view[view::LANE] / 8.0;
-            c.rect(at - 0.7, y + 2.0, 1.4, h - 4.0, art::SNOW.alpha(0.55));
-            c.circle(at, y + h - 7.0 - (h - 16.0) * s.view[view::WOBBLE], 3.4, art::SNOW);
+            let at = s.view[view::LANE].clamp(0.0, 7.999);
+            let i = at as usize;
+            let [x, y, w, h] = step_box(i);
+            c.rect(x + 1.0, y + h - 2.0, w - 2.0, 2.0, art::LIME.0);
+            c.rect(x + 1.0, y + 1.0, w - 2.0, h - 3.0, art::SNOW.alpha(0.04));
+            art::step([x, y, w, h], s.values, i).0.dot(c, at.fract(), s.view[view::WOBBLE]);
             if self.page == 0 {
                 for i in 0..2 {
+                    dial(0, i).level(c, s.view[view::AMP_ENV + i]);
                     let phase = s.view[view::LFO1 + i];
-                    art::dot(c, graph(i + 2), s.values.choice([P::Lfo1Shape, P::Lfo2Shape][i]), phase);
-                    let [gx, gy, gw, gh] = graph(i);
-                    c.rect(gx + 4.0, gy + gh - 3.0, (gw - 8.0) * s.view[view::AMP_ENV + i].clamp(0.0, 1.0), 1.6, art::SNOW.alpha(0.8));
+                    dial(0, i + 2).dot(c, phase, art::lfo(s.values.choice(LFOS[i]))(phase));
                 }
             }
         }
@@ -481,6 +498,7 @@ impl Orbs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::params::{COUNTS, PARAMS, STEPS};
 
     #[test]
     fn every_parameter_has_exactly_one_control_and_nothing_overlaps() {

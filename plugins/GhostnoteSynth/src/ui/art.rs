@@ -197,105 +197,222 @@ pub fn cable(c: &mut Canvas, x: f32, top: f32, bottom: f32, on: bool) {
     }
 }
 
-fn plot(c: &mut Canvas, [x, y, w, h]: [f32; 4], (ink, low): Pair, f: impl Fn(f32) -> f32) {
-    let steps = w as usize;
-    let (mut line, mut area) = (PathBuilder::new(), PathBuilder::new());
-    area.move_to(x, y + h);
-    for i in 0..=steps {
-        let t = i as f32 / steps as f32;
-        let (px, py) = (x + w * t, y + h - h * f(t).clamp(0.0, 1.0));
-        if i == 0 { line.move_to(px, py) } else { line.line_to(px, py) }
-        area.line_to(px, py);
+/// A small orb for everything that isn't a wavetable: a value for every direction, clockwise from
+/// the top, drawn as rings that grow to its full size.
+pub struct Dial {
+    /// The screen it is on.
+    pub at: [f32; 4],
+    pub inner: f32,
+    pub outer: f32,
+    pub colors: Pair,
+}
+
+const DIAL_POINTS: usize = 180;
+const DIAL_RINGS: usize = 9;
+
+impl Dial {
+    /// One with a name in the middle.
+    pub const fn named(at: [f32; 4], colors: Pair) -> Self {
+        Self { at, inner: 20.0, outer: 45.0, colors }
     }
-    area.line_to(x + w, y + h);
-    area.close();
-    if let (Some(line), Some(area)) = (line.finish(), area.finish()) {
-        c.fill_with(&area, linear(x, y, x, y + h, &[(0.0, ink.alpha(0.5)), (1.0, low.alpha(0.06))]), None);
-        c.stroke(&line, 4.5, ink.alpha(0.13));
-        c.stroke(&line, 1.7, ink);
+
+    fn center(&self) -> (f32, f32) {
+        (self.at[0] + self.at[2] * 0.5, self.at[1] + self.at[3] * 0.5)
+    }
+
+    fn point(&self, turn: f32, value: f32) -> (f32, f32) {
+        let (x, y) = self.center();
+        let (s, k) = (TAU * turn - PI * 0.5).sin_cos();
+        let r = self.inner + (self.outer - self.inner) * value;
+        (x + k * r, y + s * r)
+    }
+
+    pub fn screen(&self, c: &mut Canvas) {
+        screen(c, self.at, 0, 0);
+    }
+
+    fn path(&self, values: &[f32; DIAL_POINTS], size: f32) -> Option<tiny_skia::Path> {
+        let mut p = PathBuilder::new();
+        for (i, v) in values.iter().enumerate() {
+            let (x, y) = self.point(i as f32 / DIAL_POINTS as f32, v * size);
+            if i == 0 { p.move_to(x, y) } else { p.line_to(x, y) }
+        }
+        p.close();
+        p.finish()
+    }
+
+    /// `f` gives the value, 0 to 1, for each direction, 0 to 1.
+    pub fn draw(&self, c: &mut Canvas, on: bool, name: &str, f: impl Fn(f32) -> f32) {
+        let (x, y) = self.center();
+        let values: [f32; DIAL_POINTS] = std::array::from_fn(|i| f(i as f32 / DIAL_POINTS as f32).clamp(0.0, 1.0));
+        let (hot, deep) = if on { self.colors } else { (theme::TEXT_DIM, theme::TEXT_DIM) };
+        let reach = self.outer + 8.0;
+        if let Some(p) = PathBuilder::from_circle(x, y, reach).filter(|_| on) {
+            c.fill_with(&p, radial(x, y, reach, &[(0.0, deep.alpha(0.05)), (0.5, deep.alpha(0.16)), (1.0, deep.alpha(0.0))], 1.0), None);
+        }
+        for i in 0..DIAL_RINGS {
+            let t = i as f32 / DIAL_RINGS as f32;
+            if let Some(p) = self.path(&values, t) {
+                c.stroke(&p, 0.7, deep.mix(hot, t).alpha(if on { 0.2 + 0.25 * t } else { 0.2 }));
+            }
+        }
+        if let Some(p) = self.path(&values, 1.0) {
+            if on {
+                for (width, light) in [(8.0, 0.07), (4.6, 0.13), (2.8, 0.22)] {
+                    c.stroke(&p, width, hot.alpha(light));
+                }
+            }
+            c.stroke(&p, 1.4, if on { hot.mix(WHITE, 0.4) } else { hot });
+        }
+        c.text(x, y + 0.5, 11.0, true, Align::Center, if on { SNOW } else { theme::TEXT_SUB }, name);
+    }
+
+    /// Marks where the sound is.
+    pub fn dot(&self, c: &mut Canvas, turn: f32, value: f32) {
+        let (x, y) = self.point(turn, value.clamp(0.0, 1.0));
+        c.circle(x, y, 5.6, SNOW.alpha(0.2));
+        c.circle(x, y, 3.2, SNOW);
+    }
+
+    /// A ring at `value`.
+    pub fn level(&self, c: &mut Canvas, value: f32) {
+        let (x, y) = self.center();
+        c.ring(x, y, self.inner + (self.outer - self.inner) * value.clamp(0.0, 1.0), 1.2, SNOW.alpha(0.6));
     }
 }
 
-fn inner([x, y, w, h]: [f32; 4], by: f32) -> [f32; 4] {
-    [x + by, y + by, w - by * 2.0, h - by * 2.0]
-}
-
-/// How the filter treats high and low, roughly.
-pub fn filter(c: &mut Canvas, b: [f32; 4], v: &Values) {
-    screen(c, b, 6, 3);
+/// How loud the filter lets through what, from the lowest frequency (0) to the highest (1).
+pub fn response(v: &Values) -> impl Fn(f32) -> f32 {
     let kind = v.choice(P::Filter);
     let (at, reso) = (v.get(P::Cutoff as usize), v.plain(P::Resonance));
-    // Octaves above the cutoff.
-    let far = move |t: f32| (t - at) * 9.97;
-    let peak = move |o: f32| 0.42 * reso * (-(o * 2.6).powi(2)).exp();
-    let shape = move |t: f32| -> f32 {
-        let o = far(t);
+    move |t: f32| -> f32 {
+        // Octaves above the cutoff.
+        let o = (t - at) * 9.97;
+        let peak = |o: f32| 0.42 * reso * (-(o * 2.6).powi(2)).exp();
         let slope = |o: f32, steep: f32| 0.6 - 0.12 * steep * (1.0 + (o * 3.0).exp()).ln() / 3.0;
+        let bump = |o: f32, narrow: f32| (-(o * narrow).powi(2)).exp();
         match kind {
             0 => 0.6,
             1 => slope(o, 2.2) + peak(o),
             2 => slope(o, 4.2) + peak(o),
             3 => slope(-o, 3.0) + peak(o),
             4 => slope(o.abs(), 1.4) + 0.05 + peak(o) - 0.12,
-            5 => 0.6 - 0.55 * (-(o * (3.4 - 2.0 * reso)).powi(2)).exp(),
-            6 => 0.35 + (0.1 + 0.4 * reso) * (PI * 2f32.powf(o)).cos() * (1.0 - (o - 2.5).max(0.0) * 0.5).clamp(0.0, 1.0) * if o < -1.5 { 0.6 } else { 1.0 },
-            7 => (0..3).map(|i| [0.62, 0.48, 0.34][i] * (-((o - [-0.6, 0.9, 2.3][i]) * (1.0 + 2.0 * reso)).powi(2)).exp()).fold(0.08, f32::max),
-            _ => 0.6 - (0..3).map(|i| (0.3 + 0.2 * reso) * (-((o - 1.3 * (i as f32 - 1.0)) * 3.6).powi(2)).exp()).sum::<f32>(),
+            5 => 0.6 - 0.55 * bump(o, 3.4 - 2.0 * reso),
+            6 => 0.35 + (0.1 + 0.4 * reso) * (PI * 2f32.powf(o.min(3.0))).cos() * (1.0 - (o - 1.6).max(0.0)).clamp(0.0, 1.0),
+            7 => (0..3).map(|i| [0.95, 0.75, 0.55][i] * bump(o - [-0.7, 0.9, 2.3][i], 1.0 + 1.4 * reso)).fold(0.1, f32::max),
+            _ => 0.65 - (0..3).map(|i| (0.3 + 0.25 * reso) * bump(o - 1.4 * (i as f32 - 1.0), 2.6)).sum::<f32>(),
         }
-    };
-    plot(c, inner(b, 4.0), if kind == 0 { (theme::TEXT_DIM, theme::TEXT_DIM) } else { ROSE }, shape);
-}
-
-/// One wobble from 0 to 1 and back, as the engine makes it.
-fn wobble(shape: usize, x: f32) -> f32 {
-    crate::dsp::motion::wobble(shape, x)
-}
-
-/// The wobble lane: every step with as many waves as it has wobbles.
-pub fn lane(c: &mut Canvas, b: [f32; 4], v: &Values) {
-    let [x, y, w, h] = b;
-    screen(c, b, 32, 4);
-    let shape = v.choice(P::WobbleShape);
-    let step = w / 8.0;
-    for i in 0..8 {
-        let left = x + step * i as f32;
-        if i > 0 {
-            c.rect(left - 0.4, y + 3.0, 0.8, h - 6.0, WHITE.alpha(if i == 4 { 0.16 } else { 0.07 }));
-        }
-        let count = COUNTS[v.choice(P::Count1 as usize + i)].1;
-        let peak = v.plain(P::Peak1 as usize + i);
-        // Slow to fast goes from cold to hot.
-        let heat = (count / 8.0).min(1.0).sqrt();
-        let ink = match heat {
-            h if h < 0.5 => LIME.1.mix(LIME.0, h * 2.0),
-            h => LIME.0.mix(EMBER.0, (h - 0.5) * 2.0),
-        };
-        let area = [left + 2.5, y + 9.0, step - 5.0, h - 16.0];
-        plot(c, area, (ink, ink), |t| peak * if count == 0.0 { 1.0 } else { wobble(shape, (t * count).fract()) });
     }
 }
 
-pub fn envelope(c: &mut Canvas, b: [f32; 4], v: &Values, first: usize, ink: Pair) {
-    screen(c, b, 8, 1);
+/// Low frequencies are on top, high ones at the bottom, on both sides.
+pub fn mirrored(turn: f32) -> f32 {
+    1.0 - (2.0 * turn - 1.0).abs()
+}
+
+/// The screen of the wobble lane.
+pub fn lane(c: &mut Canvas, [x, y, w, h]: [f32; 4]) {
+    screen(c, [x, y, w, h], 8, 0);
+}
+
+/// One step of the lane: as many petals as it has wobbles.
+pub fn step(area: [f32; 4], v: &Values, i: usize) -> (Dial, impl Fn(f32) -> f32 + use<>) {
+    let shape = v.choice(P::WobbleShape);
+    let count = COUNTS[v.choice(P::Count1 as usize + i)].1;
+    let peak = v.plain(P::Peak1 as usize + i);
+    // Slow to fast goes from cold to hot.
+    let heat = (count / 8.0).min(1.0).sqrt();
+    let hot = if heat < 0.5 { LIME.1.mix(LIME.0, heat * 2.0) } else { LIME.0.mix(EMBER.0, (heat - 0.5) * 2.0) };
+    let dial = Dial { at: area, inner: 7.0, outer: 28.0, colors: (hot, hot.mix(REEF.0, 0.45)) };
+    (dial, move |t| peak * if count == 0.0 { 1.0 } else { crate::dsp::motion::wobble(shape, (t * count).fract()) })
+}
+
+/// An envelope once around the clock, starting at the top.
+pub fn envelope(v: &Values, first: usize) -> impl Fn(f32) -> f32 {
     // Times on the knobs' own scale, or a long release would hide the rest.
-    let (a, d, s, r) = (0.04 + 0.24 * v.get(first), 0.05 + 0.24 * v.get(first + 1), v.plain(first + 2), 0.04 + 0.26 * v.get(first + 3));
-    let hold = 0.94 - a - d - r;
-    plot(c, inner(b, 5.0), ink, move |t| {
+    let (a, d, s, r) = (0.03 + 0.24 * v.get(first), 0.05 + 0.24 * v.get(first + 1), v.plain(first + 2), 0.04 + 0.26 * v.get(first + 3));
+    let hold = 0.97 - a - d - r;
+    move |t| {
         let fall = |x: f32| (1.0 - x.clamp(0.0, 1.0)).powi(2);
-        0.95 * if t < a { (t / a).powf(0.7) } else if t < a + d + hold { s + (1.0 - s) * fall((t - a) / d) } else { s * fall((t - a - d - hold) / r) }
-    });
+        if t < a { (t / a).powf(0.7) } else if t < a + d + hold { s + (1.0 - s) * fall((t - a) / d) } else { s * fall((t - a - d - hold) / r) }
+    }
 }
 
-pub fn lfo(c: &mut Canvas, b: [f32; 4], shape: usize, ink: Pair) {
-    let [x, y, w, h] = b;
-    screen(c, b, 8, 4);
-    c.rect(x + 1.0, y + h * 0.5, w - 2.0, 0.7, WHITE.alpha(0.12));
-    plot(c, inner(b, 7.0), ink, |t| 0.5 + 0.5 * crate::dsp::motion::lfo(shape, t * 0.9999, 3));
+pub fn lfo(shape: usize) -> impl Fn(f32) -> f32 {
+    move |t| 0.5 + 0.5 * crate::dsp::motion::lfo(shape, t * 0.9999, 3)
 }
 
-pub fn dot(c: &mut Canvas, b: [f32; 4], shape: usize, phase: f32) {
-    let [x, y, w, h] = inner(b, 7.0);
-    c.circle(x + w * phase, y + h * (0.5 - 0.5 * crate::dsp::motion::lfo(shape, phase, 3)), 3.4, SNOW);
+/// Three waves through the distortion.
+pub fn distortion(v: &Values) -> impl Fn(f32) -> f32 {
+    let (mode, drive, mix) = (v.choice(P::DistMode), v.plain(P::DistDrive), v.plain(P::DistMix));
+    let gain = 1.0 + 5.0 * drive;
+    move |t| {
+        let x = (TAU * 3.0 * t).sin();
+        let y = if mode == 3 { let steps = 6.0 - 4.0 * drive; (x * steps).round() / steps } else { crate::dsp::effects::shape(mode, x * gain) };
+        0.5 + 0.42 * (x + mix * (y - x))
+    }
+}
+
+/// Wide sounds reach left and right, the chorus ripples, the squash fills up.
+pub fn body(v: &Values) -> impl Fn(f32) -> f32 {
+    let (squash, chorus, width) = (v.plain(P::Squash), v.plain(P::Chorus), v.get(P::Width as usize));
+    move |t| {
+        let side = (TAU * t).sin().abs();
+        let shape = (1.0 - side) * 0.62 + side * (0.1 + 0.9 * width);
+        shape + (0.72 - shape) * squash * 0.7 + 0.12 * chorus * (TAU * 9.0 * t).sin()
+    }
+}
+
+/// Two bars around the clock with an echo wherever one falls.
+pub fn echoes(v: &Values) -> impl Fn(f32) -> f32 {
+    let (mix, repeats) = (v.plain(P::DelayMix), v.plain(P::DelayFeedback));
+    let every = crate::params::RATES[v.choice(P::DelayTime)].1 / 8.0;
+    move |t| {
+        // The note itself is at the top.
+        let pulse = |at: f32| (-((t - at) * 60.0).powi(2)).exp();
+        let mut y = pulse(0.0) + pulse(1.0);
+        let mut level = 0.35 + 0.6 * mix;
+        for n in 1..32 {
+            let at = n as f32 * every;
+            if at > 0.96 {
+                break;
+            }
+            y += level * pulse(at);
+            level *= repeats;
+        }
+        0.06 + 0.94 * y
+    }
+}
+
+/// The tail of the reverb, dying away around the clock.
+pub fn tail(v: &Values) -> impl Fn(f32) -> f32 {
+    let (mix, size) = (v.plain(P::ReverbMix), v.plain(P::ReverbSize));
+    move |t| {
+        let grain = 0.5 + 0.25 * (TAU * 23.0 * t).sin() * (TAU * 7.0 * t).cos() + 0.25 * (TAU * 41.0 * t + 1.0).sin();
+        let fall = (-t * (7.0 - 5.5 * size)).exp() * (t * 60.0).min(1.0) * ((1.0 - t) * 14.0).min(1.0);
+        0.08 + (0.35 + 0.6 * mix) * fall * (0.62 + 0.45 * grain)
+    }
+}
+
+/// Sixteen steps of the arpeggiator for three held notes.
+pub fn arp(v: &Values) -> impl Fn(f32) -> f32 {
+    let (mode, octaves, gate, swing) = (v.choice(P::ArpMode), v.plain(P::ArpOctaves) as usize, v.plain(P::ArpGate), v.plain(P::ArpSwing));
+    move |t| {
+        let pair = t * 8.0;
+        let late = 0.5 + 0.25 * swing;
+        let f = pair.fract();
+        let (n, begins, room) = if f < late { (pair as usize * 2, 0.0, late) } else { (pair as usize * 2 + 1, late, 1.0 - late) };
+        let total = 3 * octaves.max(1);
+        let i = match mode {
+            0 => return 0.12,
+            1 => n % total,
+            2 => total - 1 - n % total,
+            3 => { let i = n % (total * 2 - 2); if i < total { i } else { total * 2 - 2 - i } }
+            4 => (n * 7 + n * n * 3) % total,
+            _ => total - 1,
+        };
+        if (f - begins) / room < 0.1 + 0.85 * gate { 0.3 + 0.7 * (i + 1) as f32 / total as f32 } else { 0.06 }
+    }
 }
 
 pub fn key(c: &mut Canvas, [x, y, w, h]: [f32; 4], black: bool, lit: Option<Pair>) {

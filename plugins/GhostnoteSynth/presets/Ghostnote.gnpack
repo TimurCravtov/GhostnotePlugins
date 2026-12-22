@@ -15,6 +15,8 @@
         "Route 1 Source": "Wobble", "Route 1 Target": "Cutoff", "Route 1 Amount": 60,
         "Route 2 Source": "Wobble", "Route 2 Target": "A position", "Route 2 Amount": -45,
         "Wobbles 1": "1", "Wobbles 2": "3", "Wobbles 3": "2", "Wobbles 4": "6", "Wobbles 5": "Hold", "Wobbles 6": "4", "Wobbles 7": "3", "Wobbles 8": "8",
+        "Distortion Mode": "Fold", "Distortion Drive": 45, "Distortion Mix": 60, "Squash": 50, "Chorus": 25, "Width": 130, "Delay Mix": 30, "Delay Feedback": 60, "Reverb Mix": 30, "Reverb Size": 60, "Arp Mode": "Up-dn", "Arp Octaves": 2,
+        "Amp Sustain": 70, "LFO 1 Shape": "Triangle",
         "Wobble Height 3": 70, "Wobble Height 5": 35, "Wobble Height 6": 80, "Wobble Height 8": 60
       }
     }

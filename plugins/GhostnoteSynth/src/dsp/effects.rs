@@ -12,7 +12,7 @@ pub struct Distortion {
     sr: f32,
 }
 
-fn shape(mode: usize, x: f32) -> f32 {
+pub fn shape(mode: usize, x: f32) -> f32 {
     match mode {
         0 => {
             let x = x + 0.22;

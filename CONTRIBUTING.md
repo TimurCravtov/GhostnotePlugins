@@ -1,0 +1,49 @@
+# Contributing
+
+Bug reports and fixes are welcome. For a bigger change, open an issue first. By contributing you
+agree that your work is published under the [Apache License 2.0](LICENSE).
+
+## Adding a plugin
+
+Everything about a plugin lives in `plugins/<name>`; the website, installers and releases find it there.
+
+| File | What it is for |
+| --- | --- |
+| `plugin.json` | Name, crate, bundle id, texts, systems where it has a window, cover picture |
+| `Cargo.toml` | The crate, built as `cdylib` and `rlib`. Its `version` is the plugin's version |
+| `README.md`, `CHANGELOG.md` | The changelog needs a `## <version>` part; it becomes the release notes |
+| `src/web.rs` | The browser demo (optional, see below) |
+| `examples/screenshot.rs` | Draws the window into PNG files: `npm run media` runs it |
+| `page/index.astro` | The page, wrapped in `PluginPage`, which adds title, download and demo |
+| `page/cover.png` | The picture on the home page, written by `npm run media` |
+
+Give each plugin its own VST3 class id and never change it, nor the ids of its parameters: they are
+saved in people's projects.
+
+## Browser demos
+
+`src/web.rs` compiles the plugin's own sound and window to WebAssembly behind plain functions. The
+page calls them from `site/src/scripts/demo.ts` (window) and `site/public/demo/worklet.js` (sound).
+
+| Functions | Job |
+| --- | --- |
+| `audio_new`, `audio_param`, `audio_note`, `audio_process`, `audio_left`, `audio_right` | Sound |
+| `audio_view`, `view_len`, `window_view` | What the window shows of the sound, copied between the two |
+| `window_new`, `window_width`, `window_height`, `window_tick`, `window_render` | Drawing |
+| `window_down`, `window_move`, `window_up`, `window_leave` | Mouse |
+| `param_count`, `window_params`, `window_note` | What the user changed or played |
+| `presets`, `presets_len`, `window_load`, `window_preset` | Presets |
+| `window_phrase`, `window_phrase_len`, `phrase_seconds` | What the Play button plays |
+
+WebAssembly cannot flush denormal numbers, which makes fading sounds very slow. Every feedback path has
+to do it itself; see `flush` in the guitar's `dsp/util.rs`.
+
+## Releasing
+
+1. Raise `version` in the plugin's `Cargo.toml`, run `cargo check` to update `Cargo.lock`, and describe
+   the changes in its `CHANGELOG.md`.
+2. Push to `main`.
+
+`release.yml` builds the plugin on all three systems, installs it with its own installer, tests it with
+[pluginval](https://github.com/Tracktion/pluginval) and publishes what passed as `<name>-v<version>`.
+Then the website offers the new files. A platform that failed is tried again on the next push.

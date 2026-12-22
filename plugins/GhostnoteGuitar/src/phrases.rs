@@ -5,8 +5,7 @@ pub const BPM: f32 = 100.0;
 /// ring a little longer.
 pub const BEATS: f32 = 8.0;
 
-/// `(beat, length in beats, velocity, notes)`
-pub type Phrase = Vec<(f32, f32, f32, Vec<u8>)>;
+use ghostnote_kit::Phrase;
 
 /// Something each kind of guitar would actually play. `preset` may be empty.
 pub fn phrase(group: &str, preset: &str) -> Phrase {
@@ -50,11 +49,10 @@ pub fn phrase(group: &str, preset: &str) -> Phrase {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::presets::PRESETS;
 
     #[test]
     fn phrases_fit_their_length() {
-        for p in PRESETS.iter() {
+        for p in crate::ABOUT.sounds() {
             let notes = phrase(&p.group, &p.name);
             assert!(!notes.is_empty());
             assert!(notes.iter().all(|(at, len, v, n)| *at < BEATS && at + len <= BEATS + 2.0 && *v <= 1.0 && !n.is_empty()), "{}", p.name);

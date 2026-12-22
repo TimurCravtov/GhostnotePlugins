@@ -3,10 +3,12 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
-use ghostnote_guitar::dsp::engine::{Controllers, Engine, Event, Note};
+use ghostnote_guitar::dsp::engine::Engine;
+use ghostnote_kit::{Controllers, Event, Note};
 use ghostnote_guitar::dsp::model::{MODELS, TUNINGS};
-use ghostnote_guitar::params::{COUNT, P, Values};
-use ghostnote_guitar::presets::PRESETS;
+use ghostnote_guitar::params::{COUNT, P, values};
+use ghostnote_kit::params::Values;
+use ghostnote_guitar::ABOUT;
 
 /// Counts allocations made by the current thread while `COUNTING` is on.
 struct Counter;
@@ -40,7 +42,7 @@ const SR: f32 = 48_000.0;
 
 /// A plain signal to measure: no amp, no effects.
 fn dry(guitar: usize) -> Values {
-    let v = Values::default();
+    let v = values();
     for (p, x) in [(P::Guitar, guitar as f32), (P::Amp, 0.0), (P::Cabinet, 0.0), (P::ReverbMix, 0.0), (P::Resonance, 0.0), (P::Strum, 0.0)] {
         v.set_plain(p, x);
     }
@@ -284,8 +286,8 @@ fn double_tracking_is_wide_and_single_electric_is_mono() {
 
 #[test]
 fn renders_the_same_every_time_whatever_the_block_size() {
-    let v = Values::default();
-    PRESETS[3].apply(&v);
+    let v = values();
+    ABOUT.sounds()[3].apply(&v);
     let ev = [on(0.0, 40, 0.9), on(0.0, 47, 0.9), off(0.3, 40), off(0.3, 47), on(0.31, 43, 0.5)];
     let a = play_with(&mut Engine::new(SR), &v, Controllers::default(), &ev, 0.8, 512);
     let b = play_with(&mut Engine::new(SR), &v, Controllers::default(), &ev, 0.8, 512);
@@ -299,9 +301,9 @@ fn renders_the_same_every_time_whatever_the_block_size() {
 #[test]
 fn presets_are_about_as_loud_as_each_other_and_never_clip() {
     std::thread::scope(|s| {
-        for p in PRESETS.iter() {
+        for p in ABOUT.sounds().iter() {
             s.spawn(move || {
-                let v = Values::default();
+                let v = values();
                 p.apply(&v);
                 let base = MODELS[v.choice(P::Guitar)].open[0];
                 let chord: &[u8] = if p.group == "Bass" { &[12] } else { &[0, 7, 12, 16, 19, 24] };
@@ -330,7 +332,7 @@ fn survives_anything_without_allocating() {
                     x
                 };
                 let sr = [22_050.0, 44_100.0, 48_000.0, 96_000.0, 192_000.0][seed as usize % 5];
-                let v = Values::default();
+                let v = values();
                 let mut e = Engine::new(sr);
                 let (mut l, mut r) = (vec![0.0f32; 700], vec![0.0f32; 700]);
                 let mut events = Vec::with_capacity(32);

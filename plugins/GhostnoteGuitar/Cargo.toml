@@ -11,21 +11,5 @@ description = "Ghostnote Guitar: a VST3 instrument that models electric, acousti
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-ghostnote-presets.workspace = true
+ghostnote-kit.workspace = true
 tiny-skia.workspace = true
-ab_glyph.workspace = true
-
-[target.'cfg(not(target_family = "wasm"))'.dependencies]
-vst3.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-windows-sys = { workspace = true, features = [
-    "Win32_Foundation",
-    "Win32_Graphics_Gdi",
-    "Win32_System_LibraryLoader",
-    "Win32_UI_Controls_Dialogs",
-    "Win32_UI_HiDpi",
-    "Win32_UI_Input_KeyboardAndMouse",
-    "Win32_UI_Shell",
-    "Win32_UI_WindowsAndMessaging",
-] }

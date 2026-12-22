@@ -6,11 +6,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ghostnote_guitar::dsp::engine::StringView;
-use ghostnote_guitar::edits::{Edits, HandlerSlot};
-use ghostnote_guitar::presets::PRESETS;
-use ghostnote_guitar::shared::Shared;
-use ghostnote_guitar::ui::Editor;
-use ghostnote_guitar::ui::paint::Fonts;
+use ghostnote_kit::edits::{Edits, HandlerSlot};
+use ghostnote_guitar::ABOUT;
+use ghostnote_kit::shared::Shared;
+use ghostnote_kit::ui::Editor;
+use ghostnote_kit::ui::paint::Fonts;
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -26,18 +26,20 @@ fn main() {
     }
     shots.push(("Steel Strum", true));
     for (name, menu) in shots {
-        let shared = Arc::new(Shared::new());
-        PRESETS.iter().find(|p| p.name == name).expect("a preset").apply(&shared.values);
+        let shared = Arc::new(Shared::new(ABOUT.params, ABOUT.view));
+        ABOUT.sounds().iter().find(|p| p.name == name).expect("a preset").apply(&shared.values);
         // An open C chord ringing.
         let mut views: [StringView; 6] = Default::default();
         for (i, (v, fret)) in views.iter_mut().zip([None, Some(3), Some(2), Some(0), Some(1), Some(0)]).enumerate() {
             *v = StringView { level: if fret.is_some() { 0.5 / (i + 1) as f32 } else { 0.0 }, fret, held: fret.is_some() };
         }
-        shared.show_strings(&views);
+        let mut view = vec![0.0; ABOUT.view];
+        StringView::write(&views, &mut view);
+        shared.show(&view);
         shared.meter[0].set(0.3);
         shared.meter[1].set(0.22);
         let fonts = Fonts::embedded();
-        let mut editor = Editor::new(Edits { shared, handler: Arc::<HandlerSlot>::default() }, fonts, None);
+        let mut editor = Editor::new(&ABOUT, Edits { shared, handler: Arc::<HandlerSlot>::default() }, fonts, None);
         if menu {
             editor.mouse_down(520.0, 24.0);
             editor.mouse_up();

@@ -8,7 +8,7 @@
 
 use std::f32::consts::TAU;
 
-use super::util::{OnePole, flush, Rng, pole};
+use ghostnote_kit::dsp::util::{OnePole, flush, Rng, pole};
 
 const STAGES: usize = 6;
 

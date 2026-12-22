@@ -1,6 +1,6 @@
 //! Compressor, tube amp and speaker cabinet.
 
-use super::util::{Biquad, OnePole, Oversampler, db, lerp, soft};
+use ghostnote_kit::dsp::util::{Biquad, OnePole, Oversampler, db, lerp, soft};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AmpKind {

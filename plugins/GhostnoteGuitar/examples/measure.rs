@@ -4,14 +4,15 @@
 
 use std::f32::consts::TAU;
 
-use ghostnote_guitar::dsp::engine::{Controllers, Engine, Event, Note};
+use ghostnote_guitar::dsp::engine::Engine;
+use ghostnote_kit::{Controllers, Event, Note};
 use ghostnote_guitar::dsp::model::MODELS;
-use ghostnote_guitar::params::{P, Values};
+use ghostnote_guitar::params::{P, values};
 
 const SR: f32 = 48_000.0;
 
 fn note(guitar: usize, note: u8, secs: f32) -> Vec<f32> {
-    let v = Values::default();
+    let v = values();
     v.set_plain(P::Guitar, guitar as f32);
     v.set_plain(P::Amp, 0.0);
     v.set_plain(P::Cabinet, 0.0);

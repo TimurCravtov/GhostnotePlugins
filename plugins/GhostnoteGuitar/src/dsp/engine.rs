@@ -4,46 +4,54 @@
 use super::amp::{Amp, AmpKind, AmpSettings, Compressor};
 use super::body::Body;
 use super::fretting::{self, StringUse};
-use super::fx::{Chorus, Delay, Reverb};
+use ghostnote_kit::dsp::fx::{Chorus, Delay, Reverb};
 use super::model::{BodyKind, MODELS, Model};
 use super::string::{Material, Pluck, Waveguide};
-use super::util::{Biquad, FlushTiny, OnePole, Rng, db, lerp, lerp_log, midi_hz, pole, sine, soft};
-use crate::params::{DELAY_TIMES, P, Values};
+use ghostnote_kit::dsp::util::{Biquad, FlushTiny, OnePole, Rng, db, lerp, lerp_log, midi_hz, pole, sine, soft};
+use ghostnote_kit::params::Values;
+use ghostnote_kit::{Controllers, Event, Note, Time};
+
+use crate::params::{DELAY_TIMES, P};
 
 /// Parameters, pitch and note states are looked at this often.
 const CHUNK: usize = 32;
 const NO_NOTE: u8 = 255;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Note {
-    On { note: u8, velocity: f32 },
-    Off { note: u8 },
-    AllOff,
-}
-
-/// A note event `at` samples into the block.
-#[derive(Clone, Copy, Debug)]
-pub struct Event {
-    pub at: usize,
-    pub note: Note,
-}
-
-/// Positions of the controllers a MIDI keyboard has.
-#[derive(Clone, Copy, Default)]
-pub struct Controllers {
-    /// In semitones.
-    pub bend: f32,
-    pub wheel: f32,
-    pub pedal: bool,
-}
-
 /// What a string is doing, for drawing it.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
 pub struct StringView {
     pub level: f32,
     /// Fret being played, `None` when the string is not sounding a note.
     pub fret: Option<i32>,
     pub held: bool,
+}
+
+/// How many numbers show the window what the strings do.
+pub const VIEW: usize = 18;
+
+impl StringView {
+    pub fn write(views: &[Self; 6], out: &mut [f32]) {
+        for (s, out) in views.iter().zip(out.chunks_exact_mut(3)) {
+            out.copy_from_slice(&[s.level, s.fret.map_or(-1.0, |f| f as f32), s.held as u8 as f32]);
+        }
+    }
+
+    pub fn read(view: &[f32]) -> [Self; 6] {
+        std::array::from_fn(|i| {
+            let s = &view[i * 3..i * 3 + 3];
+            Self { level: s[0], fret: (s[1] >= 0.0).then_some(s[1] as i32), held: s[2] > 0.5 }
+        })
+    }
+}
+
+impl ghostnote_kit::Engine for Engine {
+    fn process(&mut self, values: &Values, ctl: Controllers, time: Time, events: &[Event], l: &mut [f32], r: &mut [f32]) {
+        self.process(values, ctl, time.tempo, events, l, r);
+    }
+
+    fn view(&self, out: &mut [f32]) {
+        StringView::write(&self.strings(), out);
+    }
 }
 
 struct Settings {

@@ -105,11 +105,8 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 name = "ghostnote-guitar"
 version = "1.1.0"
 dependencies = [
- "ab_glyph",
- "ghostnote-presets",
+ "ghostnote-kit",
  "tiny-skia",
- "vst3",
- "windows-sys",
 ]
 
 [[package]]
@@ -137,7 +134,6 @@ version = "0.1.0"
 dependencies = [
  "ghostnote-kit",
  "tiny-skia",
- "vst3",
 ]
 
 [[package]]

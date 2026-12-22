@@ -3,7 +3,7 @@
 use std::f32::consts::TAU;
 
 use super::model::BodyKind;
-use super::util::{Biquad, OnePole, Rng, db};
+use ghostnote_kit::dsp::util::{Biquad, OnePole, Rng, db};
 
 const MODES: usize = 72;
 

@@ -4,15 +4,17 @@
 
 use std::path::Path;
 
-use ghostnote_guitar::dsp::engine::{Controllers, Engine, Event, Note};
-use ghostnote_guitar::params::Values;
+use ghostnote_guitar::dsp::engine::Engine;
+use ghostnote_kit::{Controllers, Event, Note};
+use ghostnote_guitar::params;
 use ghostnote_guitar::phrases::{BEATS, BPM, phrase};
-use ghostnote_guitar::presets::{PRESETS, Preset};
+use ghostnote_guitar::ABOUT;
+use ghostnote_kit::presets::Preset;
 
 const SR: f32 = 48_000.0;
 
 fn render(p: &Preset) -> (Vec<f32>, Vec<f32>, f32) {
-    let values = Values::default();
+    let values = params::values();
     p.apply(&values);
     let bpm = BPM;
     let beat = SR * 60.0 / bpm;
@@ -72,7 +74,7 @@ fn main() -> std::io::Result<()> {
     };
     let filter = args.next().unwrap_or_default().to_lowercase();
     std::fs::create_dir_all(&dir)?;
-    for p in PRESETS.iter().filter(|p| p.name.to_lowercase().contains(&filter)) {
+    for p in ABOUT.sounds().iter().filter(|p| p.name.to_lowercase().contains(&filter)) {
         let (l, r, load) = render(p);
         let peak = l.iter().chain(&r).fold(0.0f32, |m, x| m.max(x.abs()));
         let rms = (l.iter().chain(&r).map(|x| x * x).sum::<f32>() / (l.len() * 2) as f32).sqrt();

@@ -3,14 +3,14 @@
 
 use tiny_skia::{Path, PathBuilder};
 
-use super::paint::*;
+use ghostnote_kit::dsp::util::Rng;
+use ghostnote_kit::ui::paint::*;
 use crate::dsp::engine::StringView;
 use crate::dsp::model::{BodyKind, MODELS, Model};
-use crate::dsp::util::Rng;
 
 pub const X: f32 = 0.0;
 pub const Y: f32 = 86.0;
-pub const W: f32 = super::WIDTH;
+pub const W: f32 = ghostnote_kit::ui::WIDTH;
 pub const H: f32 = 204.0;
 const MID: f32 = Y + H * 0.5;
 const NUT: f32 = 66.0;

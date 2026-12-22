@@ -28,12 +28,13 @@ pub struct Arp {
     /// When the sounding notes end.
     end: f64,
     at: usize,
+    rate: f64,
     rng: Rng,
 }
 
 impl Arp {
     pub fn new() -> Self {
-        Self { held: [(0, 0.0); HELD], count: 0, down: [0; HELD], sounding: 0, beat: 0.0, next: 0, end: 0.0, at: 0, rng: Rng::new(77) }
+        Self { held: [(0, 0.0); HELD], count: 0, down: [0; HELD], sounding: 0, beat: 0.0, next: 0, end: 0.0, at: 0, rate: 0.0, rng: Rng::new(77) }
     }
 
     pub fn hold(&mut self, note: Note) {
@@ -73,6 +74,13 @@ impl Arp {
                 self.end = self.end.min(song);
             }
             self.beat = song;
+        }
+        if rate != self.rate {
+            // Notes are counted in steps of the rate, which are others now.
+            if self.rate != 0.0 {
+                self.next = (self.beat / rate).ceil() as i64;
+            }
+            self.rate = rate;
         }
         let until = self.beat + beats;
         if self.sounding > 0 && (self.end < until || self.count == 0) {
@@ -165,6 +173,21 @@ mod tests {
         assert_eq!(run(3, 1, &[60, 64, 67], 6), [60, 64, 67, 64, 60, 64]);
         assert_eq!(run(5, 1, &[60, 64], 2), [60, 64, 60, 64]);
         assert_eq!(run(3, 1, &[60], 3), [60, 60, 60]);
+    }
+
+    #[test]
+    fn another_rate_takes_over_at_once() {
+        for song in [None, Some(100.0)] {
+            let mut arp = Arp::new();
+            arp.hold(Note::On { note: 60, velocity: 1.0 });
+            let mut counts = [0; 2];
+            for i in 0..800 {
+                let rate = if i < 400 { 0.25 } else { 1.0 };
+                let s = Settings { mode: 1, rate, octaves: 1, gate: 0.5, swing: 0.0 };
+                arp.advance(&s, 0.01, song.map(|b: f64| b + i as f64 * 0.01), |n| counts[i / 400] += matches!(n, Note::On { .. }) as i32);
+            }
+            assert!((15..=17).contains(&counts[0]) && (3..=5).contains(&counts[1]), "{counts:?}");
+        }
     }
 
     #[test]

@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
-- Save your own sounds, install other people's and share packs, see `docs/PRESETS.md`
+- Save your own sounds, install other people's and share packs. How it works: [docs/PRESETS.md](https://github.com/TimurCravtov/GhostnotePlugins/blob/main/docs/PRESETS.md)
 - Presets are shown as record sleeves, drawn from their names
 - Controls that look like knobs, switches and metal plates, and faster drawing
+- The window, and with it saving and installing, is still Windows only
 
 ## 1.0.0
 

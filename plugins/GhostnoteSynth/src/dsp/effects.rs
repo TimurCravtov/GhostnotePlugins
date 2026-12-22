@@ -4,6 +4,8 @@ use ghostnote_kit::dsp::util::{Biquad, Oversampler, db, lerp};
 
 pub struct Distortion {
     over: [Oversampler; 2],
+    /// Take the clean sound along, or parts of it would cancel out when it is mixed in.
+    clean: [Oversampler; 2],
     /// Keeps a constant part, which the tube makes, out of what follows.
     block: [(f32, f32); 2],
     held: [f32; 2],
@@ -25,7 +27,7 @@ pub fn shape(mode: usize, x: f32) -> f32 {
 
 impl Distortion {
     pub fn new(sr: f32) -> Self {
-        Self { over: [Oversampler::new(), Oversampler::new()], block: [(0.0, 0.0); 2], held: [0.0; 2], count: 0.0, low: 1.0 - 60.0 / sr, sr }
+        Self { over: [Oversampler::new(), Oversampler::new()], clean: [Oversampler::new(), Oversampler::new()], block: [(0.0, 0.0); 2], held: [0.0; 2], count: 0.0, low: 1.0 - 60.0 / sr, sr }
     }
 
     pub fn run(&mut self, l: &mut [f32], r: &mut [f32], mode: usize, drive: f32, mix: f32) {
@@ -55,9 +57,10 @@ impl Distortion {
             for (side, x) in [l, r].into_iter().enumerate() {
                 let y = self.over[side].run(*x * gain, |v| shape(mode, v)) * level;
                 let (px, py) = self.block[side];
-                let clean = y - px + self.low * py;
-                self.block[side] = (y, clean);
-                *x += mix * (clean - *x);
+                let wet = y - px + self.low * py;
+                self.block[side] = (y, wet);
+                let dry = self.clean[side].run(*x, |v| v);
+                *x = dry + mix * (wet - dry);
             }
         }
     }

@@ -3,7 +3,7 @@
 A VST3 wavetable synthesizer for dubstep and everything around it: wobbles, growls and reese basses, but
 also leads, keys, pads and arpeggios. Nothing is sampled. All waves are calculated when the plugin starts.
 
-**[Play it in your browser](https://timurcravtov.github.io/GhostnotePlugins/plugins/synth/)** ·
+**[Play it in your browser](https://plugins.ghostnotedaw.com/plugins/synth/)** ·
 [Download](https://github.com/TimurCravtov/GhostnotePlugins/releases) · [Changelog](CHANGELOG.md)
 
 ![The window of Ghostnote Synth](page/media/window.png)

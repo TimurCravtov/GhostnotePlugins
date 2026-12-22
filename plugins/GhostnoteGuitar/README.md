@@ -5,7 +5,7 @@ and nylon acoustics, a 12-string and a bass. No samples are used. Each string is
 picked at a point along its length and heard through pickups or a wooden body, then an amp, a cabinet
 and effects.
 
-**[Play it in your browser](https://timurcravtov.github.io/GhostnotePlugins/plugins/guitar/)** ·
+**[Play it in your browser](https://plugins.ghostnotedaw.com/plugins/guitar/)** ·
 [Download](https://github.com/TimurCravtov/GhostnotePlugins/releases) · [Changelog](CHANGELOG.md)
 
 ![The window of Ghostnote Guitar](page/media/clean-chime.png)

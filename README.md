@@ -3,12 +3,12 @@
 Free, open-source VST3 plugins for [Ghostnote](https://github.com/TimurCravtov/Ghostnote) and every
 other DAW that loads VST3.
 
-**[Website](https://timurcravtov.github.io/GhostnotePlugins/)** · play every plugin in the browser, then download it.
+**[Website](https://plugins.ghostnotedaw.com/)** · play every plugin in the browser, then download it.
 
 | Plugin | What it is | Try it | Download |
 | --- | --- | --- | --- |
-| [**Ghostnote Guitar**](plugins/GhostnoteGuitar) | Seven modelled guitars and basses with amp, cabinets and effects | [In the browser](https://timurcravtov.github.io/GhostnotePlugins/plugins/guitar/) | [Releases](https://github.com/TimurCravtov/GhostnotePlugins/releases) |
-| [**Ghostnote Synth**](plugins/GhostnoteSynth) | A wavetable synthesizer for dubstep, with a lane that draws the wobble | [In the browser](https://timurcravtov.github.io/GhostnotePlugins/plugins/synth/) | [Releases](https://github.com/TimurCravtov/GhostnotePlugins/releases) |
+| [**Ghostnote Guitar**](plugins/GhostnoteGuitar) | Seven modelled guitars and basses with amp, cabinets and effects | [In the browser](https://plugins.ghostnotedaw.com/plugins/guitar/) | [Releases](https://github.com/TimurCravtov/GhostnotePlugins/releases) |
+| [**Ghostnote Synth**](plugins/GhostnoteSynth) | A wavetable synthesizer for dubstep, with a lane that draws the wobble | [In the browser](https://plugins.ghostnotedaw.com/plugins/synth/) | [Releases](https://github.com/TimurCravtov/GhostnotePlugins/releases) |
 
 ![Ghostnote Guitar](plugins/GhostnoteGuitar/page/cover.png)
 
@@ -24,7 +24,7 @@ You can save your own sounds, install other people's and share packs of them. Al
 | Linux x86-64 | `…-linux-x64.tar.gz`, run `install.sh` | `~/.vst3` |
 
 The installers are not signed yet, so Windows and macOS ask before running them. The
-[install page](https://timurcravtov.github.io/GhostnotePlugins/install/) shows what to click.
+[install page](https://plugins.ghostnotedaw.com/install/) shows what to click.
 
 ## Build
 

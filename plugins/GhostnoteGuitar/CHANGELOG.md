@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Save your own sounds, install other people's and share packs, see `docs/PRESETS.md`
+- Presets are shown as record sleeves, drawn from their names
+- Controls that look like knobs, switches and metal plates, and faster drawing
+
 ## 1.0.0
 
 First release in its own repository.

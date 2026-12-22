@@ -9,6 +9,31 @@ file too: the guitar's are in
 | `.gnpreset` | One sound |
 | `.gnpack` | A pack of sounds with a name and an author |
 
+A pack is one file with all its presets inside, so it can be sent as it is.
+
+## Saving, sharing and installing
+
+Click the preset's name in the plugin to open the picker.
+
+- **Save sound...** writes the current sound into your presets folder. Its file name becomes its name.
+- **Install...** adds presets and packs from anywhere. Dropping the files on the window does the same. A
+  file is never replaced: a namesake gets a number.
+- **Share...**, next to a pack or your own presets, writes them into one `.gnpack`.
+- **Folder** opens your presets folder. Delete or rename files there.
+
+The folder is `Documents/Ghostnote/Presets/Guitar`. The plugin reads it when the picker opens:
+
+```text
+Late Night.gnpreset      listed under "My presets"
+Rainy Days.gnpack        a pack
+Live set/                a folder of .gnpreset files is shown as a pack too
+```
+
+The plugin has its window on Windows only for now, so elsewhere it plays only its built-in presets. The
+demo on the website saves presets as downloads and forgets installed ones when the page is closed.
+
+## What is inside
+
 Both are JSON in UTF-8, so they can be read, compared and edited as text. They hold only names and
 numbers, never code.
 
@@ -65,5 +90,5 @@ another. A pack can hold 1000 presets and be 4 MB long.
 
 ## In code
 
-`crates/presets` reads and writes both. `version` only goes up when older plugins could not make sense
+`crates/presets` reads and writes both, and `library` in it looks after the presets folder. `version` only goes up when older plugins could not make sense
 of a file any more; they then say that they need an update instead of loading it wrongly.

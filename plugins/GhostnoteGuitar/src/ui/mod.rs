@@ -2,17 +2,19 @@
 //! `window` puts it on screen.
 
 pub mod guitar;
+mod hardware;
 pub mod paint;
 #[cfg(windows)]
 pub mod window;
 
-use tiny_skia::{Pixmap, PixmapPaint, Transform};
+use tiny_skia::Pixmap;
 
 use crate::dsp::engine::{Note, StringView};
 use crate::dsp::model::{MODELS, Model};
 use crate::params::{P, PARAMS, Range};
 use crate::edits::Edits;
 use crate::presets::PRESETS;
+use hardware::{Finish, Knobs, Touch};
 use paint::*;
 
 /// Window size in unscaled units.
@@ -20,7 +22,6 @@ pub const WIDTH: f32 = 1040.0;
 pub const HEIGHT: f32 = 634.0;
 
 const ROW: f32 = 104.0;
-const KNOB_R: f32 = 19.0;
 /// Knobs turn from 7 o'clock to 5 o'clock.
 const A0: f32 = std::f32::consts::PI * 0.75;
 const SWEEP: f32 = std::f32::consts::PI * 1.5;
@@ -35,6 +36,9 @@ struct Panel {
     w: f32,
     cells: &'static [P],
 }
+
+/// The knobs on the amp.
+const AMP: [P; 6] = [P::Gain, P::Bass, P::Mid, P::Treble, P::Presence, P::AmpLevel];
 
 const R1: f32 = 298.0;
 const R2: f32 = R1 + ROW + 8.0;
@@ -89,6 +93,7 @@ pub struct Editor {
     phase: f32,
     /// Layers, redrawn only when what they show changes.
     wood: Option<(usize, f32, Pixmap)>,
+    knobs: Option<Knobs>,
     still: Option<Pixmap>,
     frame: Option<Pixmap>,
     seen: [f32; crate::params::COUNT],
@@ -168,6 +173,7 @@ impl Editor {
             drag: None,
             phase: 0.0,
             wood: None,
+            knobs: None,
             still: None,
             frame: None,
             seen: [f32::NAN; crate::params::COUNT],
@@ -428,16 +434,24 @@ impl Editor {
         }
         if self.wood.as_ref().is_none_or(|(m, s, _)| (*m, *s) != (model, scale)) {
             let mut pm = Pixmap::new(w, h)?;
-            guitar::draw(&mut Canvas { pm: &mut pm, scale, fonts: &self.fonts }, model);
+            pm.fill(theme::BG.color());
+            let mut c = Canvas { pm: &mut pm, scale, fonts: &self.fonts };
+            guitar::draw(&mut c, model);
+            for p in &PANELS {
+                hardware::plate(&mut c, p.x, p.y, p.w, ROW);
+                c.text(p.x + 20.0, p.y + 13.0, 10.5, true, Align::Left, theme::TEXT, p.title);
+            }
             self.wood = Some((model, scale, pm));
+            self.stale = true;
+        }
+        if self.knobs.as_ref().is_none_or(|k| k.scale != scale) {
+            self.knobs = Some(Knobs::new(scale, &self.fonts)?);
             self.stale = true;
         }
         if self.stale {
             let mut still = self.still.take()?;
-            still.fill(theme::BG.color());
-            if let Some((_, _, wood)) = &self.wood {
-                still.draw_pixmap(0, 0, wood.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
-            }
+            // Copied, not blended: this runs for every step of a knob.
+            still.data_mut().copy_from_slice(self.wood.as_ref()?.2.data());
             self.panels(&mut Canvas { pm: &mut still, scale, fonts: &self.fonts });
             self.still = Some(still);
             self.stale = false;
@@ -461,11 +475,6 @@ impl Editor {
     fn panels(&self, c: &mut Canvas) {
         self.header(c);
         self.tabs(c);
-        for p in &PANELS {
-            c.round(p.x, p.y, p.w, ROW, 9.0, theme::PANEL);
-            c.outline(p.x + 0.5, p.y + 0.5, p.w - 1.0, ROW - 1.0, 9.0, 1.0, Ink(255, 255, 255, 0.045));
-            c.text(p.x + 12.0, p.y + 13.0, 10.5, true, Align::Left, theme::TEXT_SUB, p.title);
-        }
         for (p, cell) in cells() {
             let id = p as usize;
             match options(p) {
@@ -482,16 +491,18 @@ impl Editor {
                         // The amp's own list needs no title besides the panel's.
                         c.text(mid, cell[1] + 13.0, 10.5, true, Align::Center, theme::TEXT_SUB, PARAMS[id].label);
                     }
+                    let row = |i: usize| option_box(cell, names.len(), i);
+                    let middle = |i: usize| row(i)[1] + row(i)[3] * 0.5;
+                    // The switch and its longest name are centred together.
+                    let widest = names.iter().map(|n| n.len()).max().unwrap_or(0) as f32 * 6.0;
+                    let x = mid - (14.0 + widest) * 0.5;
+                    let hot = matches!(self.hover, Some(Target::Option(h, _)) if h == id);
+                    let last = names.len() - 1;
+                    hardware::switch(c, x, middle(0) - 7.0, middle(last) + 7.0, middle(now.min(last)), live, hot);
                     for (i, name) in names.iter().enumerate() {
-                        let [x, y, w, h] = option_box(cell, names.len(), i);
                         let hot = self.hover == Some(Target::Option(id, i));
-                        if i == now {
-                            c.round(x, y, w, h, 4.5, Ink(255, 255, 255, 0.13));
-                        } else if hot {
-                            c.round(x, y, w, h, 4.5, Ink(255, 255, 255, 0.05));
-                        }
-                        let ink = if i == now && live { theme::TEXT_HI } else if hot { theme::TEXT } else { theme::TEXT_DIM };
-                        c.text(x + w * 0.5, y + h * 0.5, 11.0, i == now, Align::Center, ink, name);
+                        let ink = if i == now && live { theme::TEXT_HI } else if hot { theme::TEXT } else { theme::TEXT_DIM.mix(theme::TEXT_SUB, 0.4) };
+                        c.text(x + 13.0, middle(i), 11.0, i == now, Align::Left, ink, name);
                     }
                 }
             }
@@ -500,10 +511,15 @@ impl Editor {
 
     fn header(&self, c: &mut Canvas) {
         let w = c.text(16.0, 24.0, 15.0, true, Align::Left, theme::TEXT_HI, "Guitar");
-        c.text(16.0 + w + 8.0, 25.0, 11.5, false, Align::Left, theme::TEXT_DIM, "Ghostnote");
+        let x = 16.0 + w + 12.0;
+        let w = hardware::ghost(c, x, 24.0, 14.0, theme::TEXT_HI);
+        c.text(x + w + 6.0, 24.5, 12.5, true, Align::Left, theme::TEXT_HI, "Ghostnote");
         let [x, y, w, h] = PRESET_BOX;
         let hot = matches!(self.hover, Some(Target::PresetMenu));
-        c.round(x, y, w, h, 8.0, if hot || self.menu { theme::RAISED.mix(Ink::hex(0xffffff), 0.05) } else { theme::RAISED });
+        hardware::glass(c, x, y, w, h, 5.0);
+        if hot || self.menu {
+            c.round(x, y, w, h, 5.0, Ink(255, 255, 255, 0.06));
+        }
         for (d, cx) in [(-1, x + 14.0), (1, x + w - 14.0)] {
             let ink = if self.hover == Some(Target::PresetStep(d)) { theme::TEXT_HI } else { theme::TEXT_SUB };
             let (cy, s) = (y + h * 0.5, d as f32 * 2.5);
@@ -549,26 +565,17 @@ impl Editor {
         let live = self.live(p);
         let (hot, dragged) = self.busy(id);
         let (x, y) = (cell[0] + cell[2] * 0.5, cell[1] + 47.0);
-        let dim = if live { 1.0 } else { 0.35 };
-        c.arc(x, y, KNOB_R, A0, A0 + SWEEP, 3.0, theme::TRACK.alpha(dim));
-        // Values that can go both ways are drawn from their middle.
+        // The scale of values that can go both ways lights up from the middle.
         let zero = match PARAMS[id].range {
             Range::Linear(lo, hi) if lo < 0.0 => -lo / (hi - lo),
             _ if matches!(p, P::Bass | P::Mid | P::Treble | P::Presence) => 0.5,
             _ => 0.0,
         };
-        let (a, b) = (zero.min(v), zero.max(v));
-        if b - a > 0.004 {
-            let ink = if dragged { theme::ACCENT_HI } else { theme::ACCENT };
-            let ink = if live { ink } else { theme::TEXT_DIM.alpha(0.5) };
-            c.arc(x, y, KNOB_R, A0 + SWEEP * a, A0 + SWEEP * b, 3.0, ink);
+        let state = if dragged { Touch::Held } else if hot { Touch::Hover } else { Touch::None };
+        let finish = if AMP.contains(&p) { Finish::Metal } else { Finish::Black };
+        if let Some(knobs) = &self.knobs {
+            knobs.draw(c, x, y, finish, v, zero, live, state);
         }
-        let cap = if hot { theme::BG.mix(Ink::hex(0xffffff), 0.24) } else { theme::RAISED.mix(Ink::hex(0xffffff), 0.05) };
-        c.circle(x, y + 1.0, KNOB_R - 5.0, Ink(0, 0, 0, 0.35));
-        c.circle(x, y, KNOB_R - 5.0, cap.alpha(if live { 1.0 } else { 0.6 }));
-        let angle = A0 + SWEEP * v;
-        let (s, k) = angle.sin_cos();
-        c.line(x + k * 6.0, y + s * 6.0, x + k * 12.0, y + s * 12.0, 2.0, theme::TEXT_HI.alpha(dim));
         let label = cell[1] + 82.0;
         if hot {
             c.text(x, label, 11.0, true, Align::Center, theme::TEXT_HI, &PARAMS[id].text(v));
@@ -582,16 +589,11 @@ impl Editor {
         let id = p as usize;
         let live = self.live(p);
         let x = cell[0] + cell[2] * 0.5;
-        c.round(x - 27.0, cell[1] + 27.0, 54.0, 21.0, 5.0, Ink(0, 0, 0, 0.3));
+        hardware::glass(c, x - 27.0, cell[1] + 25.0, 54.0, 21.0, 3.0);
         let ink = if live { theme::TEXT_HI } else { theme::TEXT_DIM };
-        c.text(x, cell[1] + 37.5, 12.0, true, Align::Center, ink, &PARAMS[id].text(self.value(id)));
+        c.text(x, cell[1] + 35.5, 12.0, true, Align::Center, ink, &PARAMS[id].text(self.value(id)));
         for d in [-1, 1] {
-            let [bx, by, w, h] = step_box(cell, d);
-            let hot = self.hover == Some(Target::Step(id, d));
-            c.round(bx, by, w, h, 4.0, Ink(255, 255, 255, if hot { 0.14 } else { 0.06 }));
-            let (cx, cy, s) = (bx + w * 0.5, by + h * 0.5, d as f32 * 1.8);
-            c.line(cx - s, cy - 3.2, cx + s, cy, 1.4, theme::TEXT);
-            c.line(cx + s, cy, cx - s, cy + 3.2, 1.4, theme::TEXT);
+            hardware::push(c, step_box(cell, d), d, live, self.hover == Some(Target::Step(id, d)));
         }
         let ink = if live { theme::TEXT } else { theme::TEXT_DIM };
         c.text(x, cell[1] + 82.0, 11.0, false, Align::Center, ink, PARAMS[id].label);
@@ -601,12 +603,8 @@ impl Editor {
         let (x, w) = (WIDTH - 176.0, 160.0);
         for (i, level) in self.meter.iter().enumerate() {
             let y = 18.0 + i as f32 * 7.0;
-            c.round(x, y, w, 4.0, 2.0, theme::RAISED);
             let db = 20.0 * level.max(1e-5).log10();
-            let t = ((db + 54.0) / 54.0).clamp(0.0, 1.0);
-            if t > 0.015 {
-                c.round(x, y, w * t, 4.0, 2.0, if db > -1.0 { Ink::hex(0xc97a74) } else { theme::ACCENT });
-            }
+            hardware::lights(c, x, y, w, ((db + 54.0) / 54.0).clamp(0.0, 1.0), db > -1.0);
         }
     }
 

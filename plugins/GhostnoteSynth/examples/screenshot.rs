@@ -33,6 +33,10 @@ fn main() {
     for (page, x) in [("window", 80.0), ("routes", 380.0), ("effects", 640.0), ("voice", 900.0), ("list", 380.0)] {
         editor.mouse_down(x, 396.0);
         editor.mouse_up();
+        if page == "window" {
+            // The mouse is on another tab.
+            editor.mouse_move(380.0, 396.0, false);
+        }
         if page == "list" {
             editor.mouse_down(265.0, 72.0);
             editor.mouse_up();

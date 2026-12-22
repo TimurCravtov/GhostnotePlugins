@@ -87,7 +87,7 @@ fn route_box(i: usize) -> [f32; 2] {
 }
 
 fn tab_box(i: usize) -> [f32; 4] {
-    [WIDTH * 0.25 * i as f32, TABS - 1.0, WIDTH * 0.25, 24.0]
+    [12.0 + 255.5 * i as f32, TABS, 249.5, 23.0]
 }
 
 fn step_box(i: usize) -> [f32; 4] {
@@ -157,7 +157,7 @@ impl Face for Orbs {
 
     fn back(&self, c: &mut Canvas, page: usize) {
         art::front(c);
-        for y in [ghostnote_kit::ui::TOP - 1.0, R2 - 4.5, TABS - 2.0, R3 - 4.5] {
+        for y in [ghostnote_kit::ui::TOP - 1.0, R2 - 4.5, TABS - 6.0] {
             art::groove(c, 0.0, y, WIDTH, false);
         }
         // The keys lie in a slot.
@@ -190,12 +190,6 @@ impl Face for Orbs {
             art::section(c, *x, R3, *w, H3, Some(*ink));
             c.text(x + 20.0, R3 + 14.0, 10.5, true, Align::Left, theme::TEXT, title);
             graph(page, i).screen(c);
-        }
-        for (i, name) in PAGES.iter().enumerate() {
-            let [x, y, w, h] = tab_box(i);
-            art::tab(c, [x, y, w, h], i == page, art::SNOW);
-            let ink = if i == page { theme::TEXT_HI } else { theme::TEXT_SUB };
-            c.text(x + w * 0.5, y + h * 0.5 - 1.5, 11.5, i == page, Align::Center, ink, name);
         }
         for black in [false, true] {
             for note in FIRST_KEY..=last_key() {
@@ -323,6 +317,9 @@ impl Face for Orbs {
     }
 
     fn front(&self, c: &mut Canvas, s: &Scene) {
+        for (i, name) in PAGES.iter().enumerate() {
+            art::tab(c, tab_box(i), name, i == self.page, s.hover == Some((TAB, i as i32)));
+        }
         let mut rings = self.rings.borrow_mut();
         for (i, r) in ORBS.iter().enumerate() {
             r.draw(c, &mut rings[i], s.values.choice(TABLE[i]), self.live(TABLE[i] as usize, s.values));

@@ -62,16 +62,31 @@ pub fn section(c: &mut Canvas, x: f32, y: f32, w: f32, h: f32, lit: Option<Ink>)
     }
 }
 
-/// A tab is a word; the open one has a light below it.
-pub fn tab(c: &mut Canvas, [x, y, w, h]: [f32; 4], open: bool, ink: Ink) {
-    if !open {
+/// A push button that opens a page. The open one stays down and is lit.
+pub fn tab(c: &mut Canvas, [x, y, w, h]: [f32; 4], name: &str, open: bool, hot: bool) {
+    const R: f32 = 6.0;
+    // The hole it sits in.
+    c.round(x - 1.2, y - 1.2, w + 2.4, h + 2.8, R + 1.2, Ink::hex(0x060606));
+    c.outline(x - 1.4, y - 0.8, w + 2.8, h + 2.6, R + 1.4, 0.7, WHITE.alpha(0.08));
+    let (mid, middle) = (x + w * 0.5, y + h * 0.5);
+    if open {
+        c.round(x, y, w, h, R, Ink::hex(0x111111));
+        if let Some(p) = rounded(x, y, w, h, R) {
+            c.fill_with(&p, radial(mid, y + h, w * 0.5, &[(0.0, WHITE.alpha(0.24)), (0.5, WHITE.alpha(0.08)), (1.0, WHITE.alpha(0.02))], 1.0), None);
+        }
+        for (more, light) in [(3.0, 0.07), (1.4, 0.2)] {
+            c.round(mid - 22.0 - more, y + h - 2.8 - more, 44.0 + more * 2.0, 1.8 + more * 2.0, 9.0, SNOW.alpha(light));
+        }
+        c.round(mid - 22.0, y + h - 2.8, 44.0, 1.8, 0.9, SNOW);
+        c.text(mid, middle - 2.0, 11.5, true, Align::Center, theme::TEXT_HI, name);
         return;
     }
-    let (left, y) = (x + w * 0.5 - 20.0, y + h - 1.8);
-    for (more, light) in [(5.0, 0.05), (3.0, 0.09), (1.4, 0.2)] {
-        c.round(left - more, y - more, 40.0 + more * 2.0, 2.0 + more * 2.0, 9.0, ink.alpha(light));
-    }
-    c.round(left, y, 40.0, 2.0, 1.0, ink);
+    let light = if hot { 0.09 } else { 0.0 };
+    let tone = |v: u32| Ink::hex(v).mix(WHITE, light);
+    let (Some(edge), Some(top)) = (rounded(x, y, w, h, R), rounded(x + 0.8, y + 0.9, w - 1.6, h - 2.2, R - 0.8)) else { return };
+    c.fill_with(&edge, linear(x, y, x, y + h, &[(0.0, tone(0x7c7c7c)), (0.25, tone(0x484848)), (1.0, tone(0x181818))]), None);
+    c.fill_with(&top, linear(x, y, x, y + h, &[(0.0, tone(0x3e3e3e)), (1.0, tone(0x2d2d2d))]), None);
+    c.text(mid, middle, 11.5, false, Align::Center, if hot { theme::TEXT_HI } else { theme::TEXT }, name);
 }
 
 /// Light from a screen on the front around it.

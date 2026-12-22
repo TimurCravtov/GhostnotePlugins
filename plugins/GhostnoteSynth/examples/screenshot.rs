@@ -30,12 +30,17 @@ fn main() {
     shared.meter[0].set(0.6);
     shared.meter[1].set(0.5);
     let mut editor = Editor::new(&ABOUT, Edits { shared, handler: Default::default() }, Fonts::embedded(), None);
-    for (page, x) in [("window", 80.0), ("routes", 380.0), ("effects", 640.0), ("voice", 900.0), ("list", 380.0)] {
+    for (page, x) in [("window", 80.0), ("routes", 380.0), ("effects", 640.0), ("voice", 900.0), ("list", 380.0), ("presets", 80.0)] {
         editor.mouse_down(x, 396.0);
         editor.mouse_up();
         if page == "window" {
             // The mouse is on another tab.
             editor.mouse_move(380.0, 396.0, false);
+        }
+        if page == "presets" {
+            editor.mouse_down(520.0, 24.0);
+            editor.mouse_up();
+            editor.mouse_move(540.0, 130.0, false);
         }
         if page == "list" {
             editor.mouse_down(265.0, 72.0);

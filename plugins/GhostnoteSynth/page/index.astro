@@ -1,0 +1,68 @@
+---
+// The page of Ghostnote Synth. PluginPage adds the name, the download and the live demo.
+import { Image } from "astro:assets";
+import PluginPage from "@site/layouts/PluginPage.astro";
+import type { Plugin } from "@site/data";
+import main from "./media/window.png";
+import routes from "./media/routes.png";
+import effects from "./media/effects.png";
+import presets from "./media/presets.png";
+interface Props { plugin: Plugin }
+---
+<PluginPage plugin={Astro.props.plugin} picture={main} alt="The Ghostnote Synth window: two oscillators drawn as glowing rings, a filter, the wobble lane and a keyboard">
+  <section class="wrap section">
+    <div class="head">
+      <h2>Draw the wobble</h2>
+      <p>Eight steps, each with its own number of wobbles and its own height. The lane follows your song, so it lands on the same beats every time.</p>
+    </div>
+    <dl>
+      <div><dt>Sixteen wavetables</dt><dd>From plain saws to Growl, Talk, Metal and Shards. All calculated, no samples.</dd></div>
+      <div><dt>Seven warps</dt><dd>Sync, bend, pinch, mirror and grit, or let the two oscillators modulate each other with FM and Ring.</dd></div>
+      <div><dt>A filter that talks</dt><dd>Low, high, band, notch, comb and phase, and a vowel filter that goes from oo to ee.</dd></div>
+      <div><dt>A clean low end</dt><dd>The sub skips the filter and the distortion and stays in the middle.</dd></div>
+      <div><dt>Squash</dt><dd>Three bands pressed together from above and below, for basses that fill the room.</dd></div>
+      <div><dt>Arpeggiator</dt><dd>Five ways through a chord over up to four octaves, with gate and swing.</dd></div>
+    </dl>
+  </section>
+
+  <section class="wrap section split">
+    <div class="head"><h2>Connect anything</h2><p>Eight routes from the wobble, LFOs, envelopes, velocity, mod wheel or four macros to sixteen targets.</p></div>
+    <Image src={routes} alt="The page with eight routes and four macros" widths={[640, 1120, 2080]} sizes="(max-width:820px) 100vw, 640px" />
+  </section>
+
+  <section class="wrap section split">
+    <div class="head"><h2>Effects in time</h2><p>Distortion, squash, chorus, width, a delay in time with the song, and reverb.</p></div>
+    <Image src={effects} alt="The page with distortion, body, delay and reverb" widths={[640, 1120, 2080]} sizes="(max-width:820px) 100vw, 640px" />
+  </section>
+
+  <section class="wrap section split">
+    <div class="head"><h2>48 presets to start from</h2><p>34 wobbles and basses, then leads, keys, pads and arpeggios. The low ones sound an octave below the key, so play them around C3. Loading one never changes your tuning or volume.</p></div>
+    <Image src={presets} alt="The preset picker, a list of all sounds by category" widths={[640, 1120, 2080]} sizes="(max-width:820px) 100vw, 640px" />
+  </section>
+
+  <section class="wrap section">
+    <div class="head"><h2>What you need</h2></div>
+    <table>
+      <tbody>
+        <tr><th>Format</th><td>VST3 instrument, 64-bit</td></tr>
+        <tr><th>Windows</th><td>Windows 10 or newer</td></tr>
+        <tr><th>macOS</th><td>macOS 11 or newer, Apple silicon and Intel. Your DAW shows the controls as a list; the window is Windows only for now.</td></tr>
+        <tr><th>Linux</th><td>x86-64. Controls as a list, as on macOS.</td></tr>
+        <tr><th>MIDI</th><td>Notes, velocity, pitch bend (up to two octaves), mod wheel, sustain pedal</td></tr>
+        <tr><th>Automation</th><td>All 113 parameters</td></tr>
+      </tbody>
+    </table>
+  </section>
+</PluginPage>
+<style>
+  dl{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 40px}
+  dt{color:var(--hi);font-weight:600}
+  dd{margin:6px 0 0;font-size:15px}
+  .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:24px 48px;align-items:center}
+  .split img{border-radius:10px;border:1px solid var(--line-2)}
+  table{border-collapse:collapse;width:100%;max-width:820px}
+  th,td{text-align:left;vertical-align:top;padding:12px 0;border-top:1px solid var(--line)}
+  th{color:var(--sub);font-weight:500;width:130px;padding-right:20px}
+  @media (max-width:820px){dl{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}}
+  @media (max-width:560px){dl{grid-template-columns:1fr}th{width:104px}}
+</style>

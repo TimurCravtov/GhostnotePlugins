@@ -1,0 +1,21 @@
+{
+  "name": "ghostnote-plugins",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "package": "node scripts/package.mjs",
+    "demo": "node scripts/demo.mjs",
+    "media": "node scripts/media.mjs",
+    "dev": "node scripts/demo.mjs && astro dev",
+    "build": "node scripts/demo.mjs && astro build",
+    "preview": "astro preview"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "astro": "^7.5.3"
+  }
+}

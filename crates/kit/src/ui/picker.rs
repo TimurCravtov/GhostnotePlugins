@@ -1,4 +1,4 @@
-//! The preset picker: every pack with its sleeves, and the buttons to save and install presets.
+//! The preset picker: a list of every pack, and the buttons to save and install presets.
 //!
 //! A bar on top names the pack in view and holds the buttons; the packs scroll below it.
 
@@ -9,23 +9,27 @@ use ghostnote_presets::library::{InstallError, Kind, Library, Place};
 use ghostnote_presets::{File, Pack, clean};
 use tiny_skia::Pixmap;
 
-use super::covers::{self, SIZE};
+use super::covers;
 use super::paint::*;
 use super::{HEIGHT, WIDTH, hardware, inside};
 use crate::About;
 use crate::params::Values;
 use crate::presets::Preset;
 
+/// The most room there is; with few presets it's less high.
 pub const BOX: [f32; 4] = [12.0, 46.0, WIDTH - 24.0, HEIGHT - 60.0];
 /// Height of the bar, and of the title of a pack.
 const TITLE: f32 = 40.0;
-const VIEW: f32 = BOX[3] - TITLE;
-const PER_ROW: usize = 7;
+const COLUMNS: usize = 4;
 const LEFT: f32 = 24.0;
-const STEP: f32 = (BOX[2] - 26.0) / PER_ROW as f32;
-/// Height of a row whose presets have a category above them, and of one that hasn't.
-const SHELF: f32 = 152.0;
-const ROW: f32 = 134.0;
+const STEP: f32 = (BOX[2] - LEFT * 2.0 + GAP) / COLUMNS as f32;
+/// Between two columns.
+const GAP: f32 = 14.0;
+/// Height of a line of the list, and of the small sleeve in it.
+const LINE: f32 = 24.0;
+const SLEEVE: f32 = 18.0;
+/// Above and below the lines of a pack.
+const EDGE: f32 = 10.0;
 /// How long a message stays, in ticks.
 const MESSAGE: u32 = 360;
 
@@ -50,27 +54,28 @@ pub enum Spot {
     Preset(Id),
     Button(Button),
     Scrollbar,
-    /// The name of a shelf in the bar.
-    Shelf(usize),
     /// Nothing to click, but still the picker.
     Blank,
 }
 
-/// Where presets of the built-in pack go: those in `groups` one after the other from `column` on.
+/// Which presets of the built-in pack go together: those in `groups`, under the shelves before it in
+/// the same column.
 #[derive(Clone, Debug)]
 pub struct Shelf {
     pub title: &'static str,
     pub groups: &'static [&'static str],
-    pub row: usize,
     pub column: usize,
 }
 
+/// A column and a line in it.
+type Spots = Vec<(usize, usize)>;
+
 pub struct Picker {
     about: &'static About,
-    /// Title, row and column of the shelves of the built-in pack, and which one each preset is on.
-    shelves: Vec<(String, usize, usize)>,
-    /// Row and column of each built-in preset.
-    places: Vec<(usize, usize)>,
+    /// The titles of the built-in pack's shelves and where they are.
+    shelves: Vec<(String, (usize, usize))>,
+    /// Where each built-in preset is.
+    places: Spots,
     library: Library,
     sounds: Vec<Vec<Preset>>,
     scroll: f32,
@@ -225,9 +230,14 @@ impl Picker {
     fn height(&self, pack: usize) -> f32 {
         match pack {
             // Its title is always in the bar at first, so it has none of its own.
-            0 => SHELF * self.places.iter().map(|p| p.0 + 1).max().unwrap_or(0) as f32 + 6.0,
-            _ => TITLE + 14.0 + ROW * self.sounds[pack].len().div_ceil(PER_ROW) as f32,
+            0 => EDGE * 2.0 + LINE * self.places.iter().map(|p| p.1 + 1).max().unwrap_or(0) as f32,
+            _ => TITLE + EDGE + LINE * self.lines(pack) as f32,
         }
+    }
+
+    /// How many lines an installed pack has in each column.
+    fn lines(&self, pack: usize) -> usize {
+        self.sounds[pack].len().div_ceil(COLUMNS)
     }
 
     /// Where a pack begins, from the top of all of them.
@@ -236,25 +246,35 @@ impl Picker {
     }
 
     fn total(&self) -> f32 {
-        self.top(self.sounds.len()) + 8.0
+        self.top(self.sounds.len())
     }
 
-    /// The part of the view that belongs to a preset, its sleeve in the top left corner.
+    /// Height of the part below the bar.
+    fn room(&self) -> f32 {
+        self.total().min(BOX[3] - TITLE)
+    }
+
+    fn frame(&self) -> [f32; 4] {
+        [BOX[0], BOX[1], BOX[2], TITLE + self.room()]
+    }
+
+    /// The line of a preset in the view.
     fn cell(&self, id: Id) -> [f32; 4] {
         let y = self.top(id.pack) - self.scroll;
-        if id.pack == 0 {
-            let (shelf, nth) = self.places[id.nth];
-            [LEFT + STEP * nth as f32, y + 28.0 + SHELF * shelf as f32, STEP, SHELF - 26.0]
+        let (column, line, y) = if id.pack == 0 {
+            let (column, line) = self.places[id.nth];
+            (column, line, y + EDGE)
         } else {
-            let (row, nth) = (id.nth / PER_ROW, id.nth % PER_ROW);
-            [LEFT + STEP * nth as f32, y + TITLE + 14.0 + ROW * row as f32, STEP, ROW - 8.0]
-        }
+            let lines = self.lines(id.pack);
+            (id.nth / lines, id.nth % lines, y + TITLE)
+        };
+        [LEFT + STEP * column as f32, y + LINE * line as f32, STEP - GAP, LINE]
     }
 
     fn visible(&self) -> impl Iterator<Item = Id> + '_ {
         self.ids().filter(|id| {
             let [_, y, _, h] = self.cell(*id);
-            y + h > 0.0 && y < VIEW
+            y + h > 0.0 && y < self.room()
         })
     }
 
@@ -279,17 +299,13 @@ impl Picker {
     }
 
     pub fn hit(&self, x: f32, y: f32) -> Option<Spot> {
-        if !inside(BOX, x, y) {
+        if !inside(self.frame(), x, y) {
             return None;
         }
         let (x, y) = (x - BOX[0], y - BOX[1]);
         if y < TITLE {
             let b = self.buttons().into_iter().find(|(_, _, b)| inside(*b, x, y));
-            let shelf = || self.tabs().iter().position(|(_, b)| inside(*b, x, y));
-            return Some(match b {
-                Some((b, ..)) => Spot::Button(b),
-                None => shelf().map_or(Spot::Blank, Spot::Shelf),
-            });
+            return Some(b.map_or(Spot::Blank, |(b, ..)| Spot::Button(b)));
         }
         let y = y - TITLE;
         if x > BOX[2] - 16.0 && self.limit() > 0.0 {
@@ -302,29 +318,10 @@ impl Picker {
         Some(share.map_or(Spot::Blank, |i| Spot::Button(Button::Share(i))))
     }
 
-    /// The names of the shelves in the bar, when there are too many to see at once.
-    fn tabs(&self) -> Vec<(&str, [f32; 4])> {
-        if self.message.is_some() || self.height(0) < VIEW + SHELF {
-            return Vec::new();
-        }
-        let mut x = 190.0;
-        let mut tab = |name| {
-            let w = str::len(name) as f32 * 6.6 + 18.0;
-            x += w + 1.0;
-            (name, [x - w - 1.0, 9.0, w, 23.0])
-        };
-        self.shelves.iter().map(|(name, ..)| tab(name.as_str())).collect()
-    }
-
-    /// Scrolls to a shelf.
-    pub fn show(&mut self, shelf: usize) {
-        self.scroll_to(SHELF * self.shelves[shelf].1 as f32);
-    }
-
     // ---- scrolling ----
 
     fn limit(&self) -> f32 {
-        (self.total() - VIEW).max(0.0)
+        self.total() - self.room()
     }
 
     fn scroll_to(&mut self, y: f32) {
@@ -339,13 +336,13 @@ impl Picker {
     /// Follows the mouse, which has moved the thumb by `dy`.
     pub fn drag(&mut self, dy: f32) {
         let (_, h) = self.thumb();
-        self.scroll_to(self.scroll + dy * self.limit() / (VIEW - 12.0 - h).max(1.0));
+        self.scroll_to(self.scroll + dy * self.limit() / (self.room() - 12.0 - h).max(1.0));
     }
 
     /// Top and height of the scroll bar's thumb in the view.
     fn thumb(&self) -> (f32, f32) {
-        let room = VIEW - 12.0;
-        let h = (room * VIEW / self.total()).max(36.0);
+        let room = self.room() - 12.0;
+        let h = (room * self.room() / self.total()).max(36.0);
         (6.0 + (room - h) * self.scroll / self.limit().max(1.0), h)
     }
 
@@ -365,13 +362,13 @@ impl Picker {
         let mut lit = None;
         if let Some(Spot::Preset(id)) = hover {
             lit = Some(self.view.clone()?);
-            self.sleeve(&mut Canvas { pm: lit.as_mut()?, scale, fonts }, id, now, true);
+            self.line(&mut Canvas { pm: lit.as_mut()?, scale, fonts }, id, now, true);
         }
         self.bar(c, hover);
         c.copy(lit.as_ref().or(self.view.as_ref())?, BOX[0], BOX[1] + TITLE);
         if let Some(Spot::Button(Button::Share(i))) = hover {
             let [x, y, w, h] = self.share(i);
-            if y >= 0.0 && y + h <= VIEW {
+            if y >= 0.0 && y + h <= self.room() {
                 button(c, [BOX[0] + x, BOX[1] + TITLE + y, w, h], "Share...", true);
             }
         }
@@ -380,7 +377,8 @@ impl Picker {
             let ink = Ink(255, 255, 255, if dragging || hover == Some(Spot::Scrollbar) { 0.45 } else { 0.2 });
             c.round(BOX[0] + BOX[2] - 11.0, BOX[1] + TITLE + y, 5.0, h, 2.5, ink);
         }
-        c.outline(BOX[0] + 0.5, BOX[1] + 0.5, BOX[2] - 1.0, BOX[3] - 1.0, 0.0, 1.0, Ink(255, 255, 255, 0.14));
+        let [x, y, w, h] = self.frame();
+        c.outline(x + 0.5, y + 0.5, w - 1.0, h - 1.0, 0.0, 1.0, Ink(255, 255, 255, 0.14));
         Some(())
     }
 
@@ -402,18 +400,7 @@ impl Picker {
         } else {
             // The last pack whose own title has gone under the bar.
             let pack = (1..self.sounds.len()).rev().find(|&i| self.top(i) - self.scroll < 12.0 - TITLE).unwrap_or(0);
-            let tabs = self.tabs();
-            self.title(c, pack, x + LEFT, y + 21.0, if tabs.is_empty() { room } else { 166.0 });
-            let row = ((self.scroll + VIEW * 0.4) / SHELF) as usize;
-            let now = self.shelves.iter().rposition(|s| s.1 <= row).filter(|_| pack == 0);
-            for (i, (name, [tx, ty, tw, th])) in tabs.into_iter().enumerate() {
-                let hot = hover == Some(Spot::Shelf(i));
-                if hot || now == Some(i) {
-                    c.round(x + tx, y + ty, tw, th, 4.0, Ink(255, 255, 255, if hot { 0.12 } else { 0.07 }));
-                }
-                let ink = if hot || now == Some(i) { theme::TEXT_HI } else { theme::TEXT_SUB };
-                c.text(x + tx + tw * 0.5, y + ty + th * 0.5, 11.5, false, Align::Center, ink, name);
-            }
+            self.title(c, pack, x + LEFT, y + 21.0, room);
         }
         for (b, text, [bx, by, bw, bh]) in buttons {
             button(c, [x + bx, y + by, bw, bh], text, hover == Some(Spot::Button(b)));
@@ -439,27 +426,28 @@ impl Picker {
     }
 
     fn paint(&mut self, now: Option<Id>, scale: f32, fonts: &Fonts) -> Option<Pixmap> {
-        let mut pm = Pixmap::new((BOX[2] * scale).round() as u32, (VIEW * scale).round() as u32)?;
+        let mut pm = Pixmap::new((BOX[2] * scale).round() as u32, (self.room() * scale).round() as u32)?;
         pm.fill(GROUND.color());
         let seen: Vec<_> = self.visible().collect();
         // Only what is on the screen or was a moment ago: there may be hundreds of them.
-        if self.sleeves.len() > 120 {
+        if self.sleeves.len() > 400 {
             let names: Vec<_> = seen.iter().filter_map(|id| self.get(*id)).map(|p| p.name.clone()).collect();
             self.sleeves.retain(|name, _| names.contains(name));
         }
         for id in &seen {
             let name = &self.sounds[id.pack][id.nth].name;
             if !self.sleeves.contains_key(name) {
-                self.sleeves.insert(name.clone(), covers::sleeve(name, SIZE, scale, fonts)?);
+                self.sleeves.insert(name.clone(), covers::sleeve(name, SLEEVE, scale, fonts)?);
             }
         }
         let mut c = Canvas { pm: &mut pm, scale, fonts };
-        for (title, shelf, nth) in &self.shelves {
-            c.text(LEFT + STEP * *nth as f32, 15.0 + SHELF * *shelf as f32 - self.scroll, 11.0, true, Align::Left, theme::TEXT_SUB, title);
+        for (title, (column, line)) in &self.shelves {
+            let y = EDGE + LINE * (*line as f32 + 0.5) - self.scroll;
+            c.text(LEFT + STEP * *column as f32, y, 11.0, true, Align::Left, theme::TEXT_SUB, title);
         }
         for pack in 1..self.sounds.len() {
             let y = self.top(pack) - self.scroll;
-            if y > VIEW || y < -TITLE {
+            if y > self.room() || y < -TITLE {
                 continue;
             }
             c.rect(LEFT, y, BOX[2] - LEFT * 2.0, 1.0, Ink(255, 255, 255, 0.1));
@@ -467,27 +455,24 @@ impl Picker {
             button(&mut c, self.share(pack), "Share...", false);
         }
         for id in seen {
-            self.sleeve(&mut c, id, now, false);
+            self.line(&mut c, id, now, false);
         }
         Some(pm)
     }
 
-    fn sleeve(&self, c: &mut Canvas, id: Id, now: Option<Id>, hot: bool) {
+    fn line(&self, c: &mut Canvas, id: Id, now: Option<Id>, hot: bool) {
         let Some(preset) = self.get(id) else { return };
         let Some(pm) = self.sleeves.get(&preset.name) else { return };
-        let [x, y, ..] = self.cell(id);
+        let [x, y, w, h] = self.cell(id);
         let now = now == Some(id);
-        // The one that is loaded is half out of its sleeve, the one under the mouse a little.
-        let out = if now { 15.0 } else if hot { 7.0 } else { 0.0 };
-        if out > 0.0 {
-            covers::record(c, x + SIZE * 0.5 + out, y + SIZE * 0.5, covers::accent(&preset.name));
-        }
-        c.rect(x + 1.0, y + 2.0, SIZE + 1.0, SIZE + 1.5, Ink(0, 0, 0, 0.45));
-        c.copy(pm, x, y);
         if hot || now {
-            let ink = Ink(255, 255, 255, if hot { 0.95 } else { 0.6 });
-            c.outline(x - 0.5, y - 0.5, SIZE + 1.0, SIZE + 1.0, 0.0, 1.5, ink);
+            c.round(x - 6.0, y + 0.5, w + 6.0, h - 1.0, 4.0, Ink(255, 255, 255, if now { 0.13 } else { 0.07 }));
         }
+        c.copy(pm, x, y + (h - SLEEVE) * 0.5);
+        let ink = if hot || now { theme::TEXT_HI } else { theme::TEXT };
+        let left = SLEEVE + 9.0;
+        let name = c.shorten(12.5, now, &preset.name, w - left - 6.0);
+        c.text(x + left, y + h * 0.5, 12.5, now, Align::Left, ink, &name);
     }
 }
 
@@ -499,37 +484,37 @@ fn button(c: &mut Canvas, [x, y, w, h]: [f32; 4], text: &str, hot: bool) {
     c.text(x + w * 0.5, y + h * 0.5, 11.5, false, Align::Center, if hot { theme::TEXT_HI } else { theme::TEXT }, text);
 }
 
-type Shelves = Vec<(String, usize, usize)>;
-
-/// Where the shelves and presets of the built-in pack go.
-fn arrange(about: &'static About) -> (Shelves, Vec<(usize, usize)>) {
+/// Puts the shelves of the built-in pack into columns, and each preset on its shelf.
+fn arrange(about: &'static About) -> (Vec<(String, (usize, usize))>, Spots) {
     let sounds = about.sounds();
-    let mut shelves: Shelves = Vec::new();
-    let mut counts: Vec<usize> = Vec::new();
-    let mut row = 0;
-    let mut places = Vec::new();
-    for p in sounds {
-        let i = match about.shelves {
-            Some(all) => {
-                if shelves.is_empty() {
-                    shelves = all.iter().map(|s| (s.title.to_string(), s.row, s.column)).collect();
-                    counts = vec![0; all.len()];
+    let shelves: Vec<(String, Vec<&str>, Option<usize>)> = match about.shelves {
+        Some(all) => all.iter().map(|s| (s.title.to_string(), s.groups.to_vec(), Some(s.column))).collect(),
+        None => {
+            let mut groups: Vec<&str> = Vec::new();
+            for p in sounds {
+                if !groups.contains(&p.group.as_str()) {
+                    groups.push(&p.group);
                 }
-                all.iter().position(|s| s.groups.contains(&p.group.as_str())).unwrap_or(0)
             }
-            None => shelves.iter().position(|s| s.0 == p.group).unwrap_or_else(|| {
-                let count = sounds.iter().filter(|q| q.group == p.group).count();
-                shelves.push((p.group.clone(), row, 0));
-                counts.push(0);
-                row += count.div_ceil(PER_ROW);
-                shelves.len() - 1
-            }),
-        };
-        let at = shelves[i].2 + counts[i];
-        counts[i] += 1;
-        places.push((shelves[i].1 + at / PER_ROW, at % PER_ROW));
+            groups.into_iter().map(|g| (g.to_string(), vec![g], None)).collect()
+        }
+    };
+    // Lines used in each column so far.
+    let mut used = [0; COLUMNS];
+    let mut titles = Vec::new();
+    let mut places = vec![(0, 0); sounds.len()];
+    for (title, groups, column) in shelves {
+        let column = column.unwrap_or_else(|| (0..COLUMNS).min_by_key(|c| used[*c]).unwrap_or(0)).min(COLUMNS - 1);
+        // An empty line between two shelves.
+        let mut line = if used[column] > 0 { used[column] + 1 } else { 0 };
+        titles.push((title, (column, line)));
+        for (place, _) in places.iter_mut().zip(sounds).filter(|(_, p)| groups.contains(&p.group.as_str())) {
+            line += 1;
+            *place = (column, line);
+        }
+        used[column] = line + 1;
     }
-    (shelves, places)
+    (titles, places)
 }
 
 #[cfg(test)]
@@ -548,10 +533,10 @@ mod tests {
         ghostnote_presets::write(&File::Pack(Pack { name: name.into(), author: "Ann".into(), presets }), ABOUT.id)
     }
 
-    /// Clicks in the middle of a preset's sleeve.
+    /// Clicks in the middle of a preset's line.
     fn click(p: &Picker, id: Id) -> Option<Spot> {
-        let [x, y, ..] = p.cell(id);
-        p.hit(BOX[0] + x + SIZE * 0.5, BOX[1] + TITLE + y + SIZE * 0.5)
+        let [x, y, w, h] = p.cell(id);
+        p.hit(BOX[0] + x + w * 0.5, BOX[1] + TITLE + y + h * 0.5)
     }
 
     #[test]
@@ -559,8 +544,8 @@ mod tests {
         let p = picker();
         assert_eq!(p.limit(), 0.0);
         for id in p.ids() {
-            let [x, y, w, _] = p.cell(id);
-            assert!(x >= 0.0 && x + w <= BOX[2] && y >= 0.0 && y + SIZE <= VIEW, "{id:?}");
+            let [x, y, w, h] = p.cell(id);
+            assert!(x >= 0.0 && x + w <= BOX[2] && y >= 0.0 && y + h <= p.room(), "{id:?}");
             assert_eq!(click(&p, id), Some(Spot::Preset(id)));
         }
     }
@@ -568,7 +553,7 @@ mod tests {
     #[test]
     fn installed_packs_can_be_scrolled_to_and_clicked() {
         let mut p = picker();
-        p.install(&pack("One", 30));
+        p.install(&pack("One", 90));
         p.install(&pack("Two", 3));
         assert_eq!(p.sounds.len(), 3);
         for id in p.ids().collect::<Vec<_>>() {

@@ -36,14 +36,13 @@ pub static ABOUT: About = About {
     sounds: OnceLock::new(),
 };
 
-/// Seven sounds fit side by side.
 const SHELVES: [Shelf; 6] = [
-    Shelf { title: "Wobble", groups: &["Wobble"], row: 0, column: 0 },
-    Shelf { title: "Bass", groups: &["Bass"], row: 1, column: 0 },
-    Shelf { title: "Lead", groups: &["Lead"], row: 2, column: 0 },
-    Shelf { title: "Keys", groups: &["Keys"], row: 2, column: 4 },
-    Shelf { title: "Pad", groups: &["Pad"], row: 3, column: 0 },
-    Shelf { title: "Arp", groups: &["Arp"], row: 3, column: 4 },
+    Shelf { title: "Wobble", groups: &["Wobble"], column: 0 },
+    Shelf { title: "Bass", groups: &["Bass"], column: 1 },
+    Shelf { title: "Lead", groups: &["Lead"], column: 2 },
+    Shelf { title: "Keys", groups: &["Keys"], column: 2 },
+    Shelf { title: "Pad", groups: &["Pad"], column: 3 },
+    Shelf { title: "Arp", groups: &["Arp"], column: 3 },
 ];
 
 ghostnote_kit::vst3!(crate::ABOUT);

@@ -38,11 +38,10 @@ pub static ABOUT: About = About {
     sounds: OnceLock::new(),
 };
 
-/// Electric guitars fill the first shelves, basses the rest of the second one, acoustics the third.
 const SHELVES: [Shelf; 3] = [
-    Shelf { title: "Electric", groups: &["Electric", "Hollow"], row: 0, column: 0 },
-    Shelf { title: "Bass", groups: &["Bass"], row: 1, column: 3 },
-    Shelf { title: "Acoustic", groups: &["Acoustic"], row: 2, column: 0 },
+    Shelf { title: "Electric", groups: &["Electric", "Hollow"], column: 0 },
+    Shelf { title: "Bass", groups: &["Bass"], column: 1 },
+    Shelf { title: "Acoustic", groups: &["Acoustic"], column: 2 },
 ];
 
 ghostnote_kit::vst3!(crate::ABOUT);

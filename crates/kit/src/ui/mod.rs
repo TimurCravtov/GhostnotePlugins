@@ -389,7 +389,6 @@ impl Editor {
                 }
                 Spot::Button(b) => self.drag = Some(Drag::Press(b)),
                 Spot::Scrollbar => self.drag = Some(Drag::Scroll { y }),
-                Spot::Shelf(i) => self.picker.show(i),
                 Spot::Blank => {}
             },
             Some(Target::Own(own)) => self.press(Some(own), x, y),
@@ -981,7 +980,7 @@ mod tests {
         let mut e = editor();
         e.mouse_down(520.0, 24.0);
         e.mouse_up();
-        for i in 0..20 {
+        for i in 0..100 {
             e.install(Some(&e.file(Button::Save, &format!("Sound {i}")).expect("a file")));
         }
         let settle = |e: &mut Editor| {

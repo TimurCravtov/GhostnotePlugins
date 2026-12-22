@@ -11,6 +11,8 @@ other DAW that loads VST3.
 
 ![Ghostnote Guitar](plugins/GhostnoteGuitar/page/cover.png)
 
+The built-in sounds are plain text files in a [format all the plugins share](docs/PRESETS.md).
+
 ## Install
 
 | System | File | Goes to |

@@ -12,13 +12,14 @@ Everything about a plugin lives in `plugins/<name>`; the website, installers and
 | `plugin.json` | Short name (`slug`) for addresses, tags and commands, name, crate, bundle id, texts, systems where it has a window, cover picture |
 | `Cargo.toml` | The crate, built as `cdylib` and `rlib`. Its `version` is the plugin's version |
 | `README.md`, `CHANGELOG.md` | The changelog needs a `## <version>` part; it becomes the release notes |
+| `presets/Ghostnote.gnpack` | The sounds it comes with, in the [preset format](docs/PRESETS.md) that all plugins share, read with `crates/presets` |
 | `src/web.rs` | The browser demo (optional, see below) |
 | `examples/screenshot.rs` | Draws the window into PNG files: `npm run media` runs it |
 | `page/index.astro` | The page, wrapped in `PluginPage`, which adds title, download and demo |
 | `page/cover.png` | The picture on the home page, written by `npm run media` |
 
 Give each plugin its own VST3 class id and never change it, nor the ids of its parameters: they are
-saved in people's projects.
+saved in people's projects. The names of parameters and choices are saved in preset files, so keep them too.
 
 ## Browser demos
 

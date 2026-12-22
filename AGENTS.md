@@ -21,6 +21,8 @@ window test hangs with any plugin, so add `--skip-gui-tests` there.
 
 - Never change a plugin's class id or renumber its parameters: they are saved in projects. Add new
   parameters at the end.
+- Never rename a parameter or a choice either: preset files (`docs/PRESETS.md`) use their names.
+- Built-in presets are `plugins/<name>/presets/Ghostnote.gnpack`, read by `crates/presets` like anybody else's.
 - `process` must not allocate, lock or panic; `tests/playing.rs` checks allocation.
 - Pages of a plugin go in `plugins/<name>/page`; only shared parts go in `site/`.
 - The website only offers files that a release has (`scripts/releases.mjs`). Don't hard-code downloads.

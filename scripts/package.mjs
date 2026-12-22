@@ -82,7 +82,9 @@ if (platform === "windows") {
     ...Object.entries(defines).map(([k, v]) => `-D${k}=${v}`),
     join(root, "installer", "windows.nsi"),
   ]);
-  if (here === "windows") run("tar", ["-a", "-c", "-f", archive, "-C", folder, basename(bundle)]);
+  // Windows' own tar writes ZIP files; Git Bash would find its GNU tar first, which can't.
+  const tar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+  if (here === "windows") run(tar, ["-a", "-c", "-f", archive, "-C", folder, basename(bundle)]);
   else run("zip", ["-qr", archive, basename(bundle)], { cwd: folder });
 } else if (platform === "macos") {
   const payload = join(root, "build", "macos-payload");

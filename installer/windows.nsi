@@ -88,7 +88,7 @@ Section "Install"
   !insertmacro WaitUntilFree
   RMDir /r "$Vst3"
   SetOutPath "$Vst3"
-  File /r "${BUNDLE}/*.*"
+  File /r "${BUNDLE}\*.*"
 
   SetOutPath "$Home"
   WriteUninstaller "$Home\Uninstall.exe"

@@ -1,0 +1,28 @@
+[package]
+name = "ghostnote-kit"
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "What the Ghostnote plugins share: the VST3 side, the window, presets, the browser demo and effects"
+
+[dependencies]
+ghostnote-presets.workspace = true
+tiny-skia.workspace = true
+ab_glyph.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+vst3.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }

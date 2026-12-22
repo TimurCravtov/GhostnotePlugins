@@ -9,28 +9,18 @@ use vst3::Steinberg::Vst::*;
 use vst3::Steinberg::*;
 use vst3::{Class, ComRef, ComWrapper, uid};
 
-use crate::dsp::engine::{Controllers, Engine, Event as NoteEvent, Note};
 use crate::edits::HandlerSlot;
-use crate::params::{COUNT, MOD_WHEEL, PARAMS, PITCH_BEND, PRESET, SUSTAIN_PEDAL};
-use crate::presets::{self, PRESETS};
+use crate::params::{MOD_WHEEL, PITCH_BEND, PRESET, SUSTAIN_PEDAL};
 use crate::shared::Shared;
+use crate::{About, Controllers, Engine, Event as NoteEvent, Note, Time};
 
-pub const NAME: &str = "Ghostnote Guitar";
 const VENDOR: &str = "Ghostnote";
 const URL: &str = "https://github.com/TimurCravtov/GhostnotePlugins";
-/// Identifies the plugin in every host's saved projects. Must never change.
-const CLASS_ID: TUID = uid(0x8E1B6A54, 0x3D0C4F7A, 0x9B52C1E6, 0x47A0D92F);
 
 const MIDI_PARAMS: [(u32, &str, f64); 3] =
     [(PITCH_BEND, "Pitch Bend", 0.5), (MOD_WHEEL, "Mod Wheel", 0.0), (SUSTAIN_PEDAL, "Sustain Pedal", 0.0)];
 const MAX_EVENTS: usize = 512;
-const STATE_MAGIC: &[u8; 8] = b"GNGUITAR";
 const STATE_VERSION: u32 = 1;
-
-/// 0 when the settings are the player's own, else 1 + the position in [`PRESETS`].
-fn preset_index(norm: f64) -> usize {
-    (norm.clamp(0.0, 1.0) * PRESETS.len() as f64).round() as usize
-}
 
 fn copy_ascii(src: &str, dst: &mut [c_char]) {
     dst.fill(0);
@@ -50,29 +40,42 @@ fn copy_wide(src: &str, dst: &mut [TChar]) {
 
 struct Audio {
     sample_rate: f32,
-    engine: Option<Box<Engine>>,
+    engine: Option<Box<dyn Engine>>,
     events: Vec<NoteEvent>,
+    view: Vec<f32>,
 }
 
-struct Guitar {
+struct Component {
+    about: &'static About,
     shared: Arc<Shared>,
     handler: Arc<HandlerSlot>,
     /// Touched by `setActive`/`setupProcessing` and `process`, which hosts never overlap.
     audio: UnsafeCell<Audio>,
 }
 
-impl Class for Guitar {
+impl Class for Component {
     type Interfaces = (IComponent, IAudioProcessor, IEditController, IMidiMapping, IProcessContextRequirements);
 }
 
-impl Guitar {
-    fn new() -> Self {
-        presets::load();
+impl Component {
+    fn new(about: &'static About) -> Self {
+        about.sounds();
         Self {
-            shared: Arc::new(Shared::new()),
+            about,
+            shared: Arc::new(Shared::new(about.params, about.view)),
             handler: Arc::default(),
-            audio: UnsafeCell::new(Audio { sample_rate: 44_100.0, engine: None, events: Vec::with_capacity(MAX_EVENTS) }),
+            audio: UnsafeCell::new(Audio {
+                sample_rate: 44_100.0,
+                engine: None,
+                events: Vec::with_capacity(MAX_EVENTS),
+                view: vec![0.0; about.view],
+            }),
         }
+    }
+
+    /// 0 when the settings are the player's own, else 1 + the position among the built-in presets.
+    fn preset_index(&self, norm: f64) -> usize {
+        (norm.clamp(0.0, 1.0) * self.about.sounds().len() as f64).round() as usize
     }
 
     /// Returns false for ids this plugin doesn't have.
@@ -83,14 +86,18 @@ impl Guitar {
             MOD_WHEEL => self.shared.wheel.set(v),
             SUSTAIN_PEDAL => self.shared.pedal.store(v >= 0.5, std::sync::atomic::Ordering::Relaxed),
             PRESET => {
-                if let Some(p) = preset_index(v as f64).checked_sub(1) {
-                    PRESETS[p].apply(&self.shared.values);
+                if let Some(p) = self.preset_index(v as f64).checked_sub(1) {
+                    self.about.sounds()[p].apply(&self.shared.values);
                 }
             }
-            id if (id as usize) < COUNT => self.shared.values.set(id as usize, v),
+            id if (id as usize) < self.count() => self.shared.values.set(id as usize, v),
             _ => return false,
         }
         true
+    }
+
+    fn count(&self) -> usize {
+        self.about.params.len()
     }
 
     fn controllers(&self) -> Controllers {
@@ -104,10 +111,10 @@ impl Guitar {
     /// `magic, version, count, (id, value)...`, little-endian. Ids that a later version adds are
     /// simply missing from an older state and get their defaults.
     fn save(&self) -> Vec<u8> {
-        let mut out = STATE_MAGIC.to_vec();
+        let mut out = self.about.magic.to_vec();
         out.extend(STATE_VERSION.to_le_bytes());
-        out.extend((COUNT as u32).to_le_bytes());
-        for i in 0..COUNT {
+        out.extend((self.count() as u32).to_le_bytes());
+        for i in 0..self.count() {
             out.extend((i as u32).to_le_bytes());
             out.extend(self.shared.values.get(i).to_le_bytes());
         }
@@ -115,16 +122,16 @@ impl Guitar {
     }
 
     fn restore(&self, data: &[u8]) -> bool {
-        let Some(rest) = data.strip_prefix(STATE_MAGIC) else { return false };
+        let Some(rest) = data.strip_prefix(self.about.magic) else { return false };
         let word = |i: usize| rest.get(i * 4..i * 4 + 4).map(|b| [b[0], b[1], b[2], b[3]]);
         let Some(count) = word(1).map(u32::from_le_bytes) else { return false };
-        for (i, p) in PARAMS.iter().enumerate() {
+        for (i, p) in self.about.params.iter().enumerate() {
             self.shared.values.set(i, p.default_normalized());
         }
         for k in 0..count as usize {
             let (Some(id), Some(v)) = (word(2 + k * 2), word(3 + k * 2)) else { break };
             let id = u32::from_le_bytes(id) as usize;
-            if id < COUNT {
+            if id < self.count() {
                 self.shared.values.set(id, f32::from_le_bytes(v));
             }
         }
@@ -236,12 +243,18 @@ impl Guitar {
         }
         events.sort_unstable_by_key(|e| e.at);
 
-        let tempo = unsafe { data.processContext.as_ref() }
-            .filter(|c| c.state & ProcessContext_::StatesAndFlags_::kTempoValid as u32 != 0)
-            .map_or(120.0, |c| c.tempo as f32);
-        engine.process(&self.shared.values, self.controllers(), tempo, events, l, r);
+        let has = |c: &ProcessContext, flag| c.state & flag as u32 != 0;
+        let context = unsafe { data.processContext.as_ref() };
+        let time = Time {
+            tempo: context.filter(|c| has(c, ProcessContext_::StatesAndFlags_::kTempoValid)).map_or(120.0, |c| c.tempo as f32),
+            beat: context
+                .filter(|c| has(c, ProcessContext_::StatesAndFlags_::kPlaying) && has(c, ProcessContext_::StatesAndFlags_::kProjectTimeMusicValid))
+                .map(|c| c.projectTimeMusic),
+        };
+        engine.process(&self.shared.values, self.controllers(), time, events, l, r);
 
-        self.shared.show_strings(&engine.strings());
+        engine.view(&mut audio.view);
+        self.shared.show(&audio.view);
         for (m, buf) in self.shared.meter.iter().zip([&*l, &*r]) {
             let peak = buf.iter().fold(0.0f32, |p, x| p.max(x.abs()));
             let fall = (-(frames as f32) / (0.25 * audio.sample_rate)).exp();
@@ -250,7 +263,7 @@ impl Guitar {
     }
 }
 
-impl IPluginBaseTrait for Guitar {
+impl IPluginBaseTrait for Component {
     unsafe fn initialize(&self, _context: *mut FUnknown) -> tresult {
         kResultOk
     }
@@ -261,7 +274,7 @@ impl IPluginBaseTrait for Guitar {
     }
 }
 
-impl IComponentTrait for Guitar {
+impl IComponentTrait for Component {
     unsafe fn getControllerClassId(&self, _class_id: *mut TUID) -> tresult {
         // This object is its own controller.
         kResultFalse
@@ -304,8 +317,9 @@ impl IComponentTrait for Guitar {
         // SAFETY: see `audio`.
         let audio = unsafe { &mut *self.audio.get() };
         // Built here so that `process` never allocates.
-        audio.engine = (state != 0).then(|| Box::new(Engine::new(audio.sample_rate)));
-        self.shared.show_strings(&Default::default());
+        audio.engine = (state != 0).then(|| (self.about.engine)(audio.sample_rate));
+        audio.view.fill(0.0);
+        self.shared.show(&audio.view);
         kResultOk
     }
 
@@ -318,7 +332,7 @@ impl IComponentTrait for Guitar {
     }
 }
 
-impl IAudioProcessorTrait for Guitar {
+impl IAudioProcessorTrait for Component {
     unsafe fn setBusArrangements(
         &self,
         _inputs: *mut SpeakerArrangement,
@@ -375,13 +389,15 @@ impl IAudioProcessorTrait for Guitar {
     }
 }
 
-impl IProcessContextRequirementsTrait for Guitar {
+impl IProcessContextRequirementsTrait for Component {
     unsafe fn getProcessContextRequirements(&self) -> uint32 {
         IProcessContextRequirements_::Flags_::kNeedTempo as uint32
+            | IProcessContextRequirements_::Flags_::kNeedProjectTimeMusic as uint32
+            | IProcessContextRequirements_::Flags_::kNeedTransportState as uint32
     }
 }
 
-impl IMidiMappingTrait for Guitar {
+impl IMidiMappingTrait for Component {
     unsafe fn getMidiControllerAssignment(
         &self,
         bus: int32,
@@ -403,7 +419,7 @@ impl IMidiMappingTrait for Guitar {
     }
 }
 
-impl IEditControllerTrait for Guitar {
+impl IEditControllerTrait for Component {
     unsafe fn setComponentState(&self, state: *mut IBStream) -> tresult {
         unsafe { self.read_state(state) }
     }
@@ -418,7 +434,7 @@ impl IEditControllerTrait for Guitar {
     }
 
     unsafe fn getParameterCount(&self) -> int32 {
-        (COUNT + MIDI_PARAMS.len() + 1) as int32
+        (self.count() + MIDI_PARAMS.len() + 1) as int32
     }
 
     unsafe fn getParameterInfo(&self, index: int32, info: *mut ParameterInfo) -> tresult {
@@ -429,7 +445,7 @@ impl IEditControllerTrait for Guitar {
         *info = unsafe { std::mem::zeroed() };
         let index = index as usize;
         info.unitId = kRootUnitId;
-        if let Some(p) = PARAMS.get(index) {
+        if let Some(p) = self.about.params.get(index) {
             info.id = index as u32;
             copy_wide(p.name, &mut info.title);
             copy_wide(p.label, &mut info.shortTitle);
@@ -441,18 +457,18 @@ impl IEditControllerTrait for Guitar {
                 info.flags |= ParameterInfo_::ParameterFlags_::kIsList as int32;
             }
             kResultOk
-        } else if let Some((id, name, default)) = MIDI_PARAMS.get(index - COUNT) {
+        } else if let Some((id, name, default)) = MIDI_PARAMS.get(index - self.count()) {
             info.id = *id;
             copy_wide(name, &mut info.title);
             copy_wide(name, &mut info.shortTitle);
             info.defaultNormalizedValue = *default;
             info.flags = ParameterInfo_::ParameterFlags_::kIsHidden as int32;
             kResultOk
-        } else if index == COUNT + MIDI_PARAMS.len() {
+        } else if index == self.count() + MIDI_PARAMS.len() {
             info.id = PRESET;
             copy_wide("Preset", &mut info.title);
             copy_wide("Preset", &mut info.shortTitle);
-            info.stepCount = PRESETS.len() as int32;
+            info.stepCount = self.about.sounds().len() as int32;
             info.flags = (ParameterInfo_::ParameterFlags_::kIsProgramChange | ParameterInfo_::ParameterFlags_::kIsList) as int32;
             kResultOk
         } else {
@@ -464,10 +480,10 @@ impl IEditControllerTrait for Guitar {
         if string.is_null() {
             return kInvalidArgument;
         }
-        let text = match PARAMS.get(id as usize) {
+        let text = match self.about.params.get(id as usize) {
             Some(p) => p.number(value as f32),
             None if id == PRESET => {
-                preset_index(value).checked_sub(1).map_or("Custom", |i| &PRESETS[i].name).to_string()
+                self.preset_index(value).checked_sub(1).map_or("Custom", |i| &self.about.sounds()[i].name).to_string()
             }
             None => format!("{value:.2}"),
         };
@@ -476,7 +492,7 @@ impl IEditControllerTrait for Guitar {
     }
 
     unsafe fn getParamValueByString(&self, id: ParamID, string: *mut TChar, value: *mut ParamValue) -> tresult {
-        let Some(p) = PARAMS.get(id as usize) else { return kInvalidArgument };
+        let Some(p) = self.about.params.get(id as usize) else { return kInvalidArgument };
         if string.is_null() || value.is_null() {
             return kInvalidArgument;
         }
@@ -492,23 +508,24 @@ impl IEditControllerTrait for Guitar {
     }
 
     unsafe fn normalizedParamToPlain(&self, id: ParamID, value: ParamValue) -> ParamValue {
-        PARAMS.get(id as usize).map_or(value, |p| p.plain(value as f32) as f64)
+        self.about.params.get(id as usize).map_or(value, |p| p.plain(value as f32) as f64)
     }
 
     unsafe fn plainParamToNormalized(&self, id: ParamID, plain: ParamValue) -> ParamValue {
-        PARAMS.get(id as usize).map_or(plain, |p| p.normalized(plain as f32) as f64)
+        self.about.params.get(id as usize).map_or(plain, |p| p.normalized(plain as f32) as f64)
     }
 
     unsafe fn getParamNormalized(&self, id: ParamID) -> ParamValue {
         match id {
             PRESET => {
-                let now = PRESETS.iter().position(|p| p.matches(&self.shared.values)).map_or(0, |i| i + 1);
-                now as f64 / PRESETS.len() as f64
+                let sounds = self.about.sounds();
+                let now = sounds.iter().position(|p| p.matches(&self.shared.values)).map_or(0, |i| i + 1);
+                now as f64 / sounds.len() as f64
             }
             PITCH_BEND => self.shared.bend.get() as f64,
             MOD_WHEEL => self.shared.wheel.get() as f64,
             SUSTAIN_PEDAL => self.shared.pedal.load(std::sync::atomic::Ordering::Relaxed) as u8 as f64,
-            id if (id as usize) < COUNT => self.shared.values.get(id as usize) as f64,
+            id if (id as usize) < self.count() => self.shared.values.get(id as usize) as f64,
             _ => 0.0,
         }
     }
@@ -535,7 +552,7 @@ impl IEditControllerTrait for Guitar {
         #[cfg(windows)]
         if wanted {
             let edits = crate::edits::Edits { shared: Arc::clone(&self.shared), handler: Arc::clone(&self.handler) };
-            if let Some(view) = crate::ui::window::EditorView::new(edits) {
+            if let Some(view) = crate::ui::window::EditorView::new(self.about, edits) {
                 if let Some(ptr) = ComWrapper::new(view).to_com_ptr::<IPlugView>() {
                     return ptr.into_raw();
                 }
@@ -547,7 +564,14 @@ impl IEditControllerTrait for Guitar {
     }
 }
 
-struct Factory;
+struct Factory(&'static About);
+
+impl Factory {
+    fn class_id(&self) -> TUID {
+        let [a, b, c, d] = self.0.class_id;
+        uid(a, b, c, d)
+    }
+}
 
 impl Class for Factory {
     type Interfaces = (IPluginFactory2,);
@@ -569,10 +593,10 @@ impl IPluginFactoryTrait for Factory {
 
     unsafe fn getClassInfo(&self, index: int32, info: *mut PClassInfo) -> tresult {
         let Some(info) = (unsafe { info.as_mut() }).filter(|_| index == 0) else { return kInvalidArgument };
-        info.cid = CLASS_ID;
+        info.cid = self.class_id();
         info.cardinality = PClassInfo_::ClassCardinality_::kManyInstances as int32;
         copy_ascii("Audio Module Class", &mut info.category);
-        copy_ascii(NAME, &mut info.name);
+        copy_ascii(self.0.name, &mut info.name);
         kResultOk
     }
 
@@ -581,10 +605,10 @@ impl IPluginFactoryTrait for Factory {
             return kInvalidArgument;
         }
         unsafe { *obj = std::ptr::null_mut() };
-        if unsafe { *(cid as *const TUID) } != CLASS_ID {
+        if unsafe { *(cid as *const TUID) } != self.class_id() {
             return kInvalidArgument;
         }
-        let Some(unknown) = ComWrapper::new(Guitar::new()).to_com_ptr::<FUnknown>() else { return kInternalError };
+        let Some(unknown) = ComWrapper::new(Component::new(self.0)).to_com_ptr::<FUnknown>() else { return kInternalError };
         let ptr = unknown.as_ptr();
         // The host's reference is the one this adds; ours goes away with `unknown`.
         unsafe { ((*(*ptr).vtbl).queryInterface)(ptr, iid as *mut TUID, obj) }
@@ -594,59 +618,68 @@ impl IPluginFactoryTrait for Factory {
 impl IPluginFactory2Trait for Factory {
     unsafe fn getClassInfo2(&self, index: int32, info: *mut PClassInfo2) -> tresult {
         let Some(info) = (unsafe { info.as_mut() }).filter(|_| index == 0) else { return kInvalidArgument };
-        info.cid = CLASS_ID;
+        info.cid = self.class_id();
         info.cardinality = PClassInfo_::ClassCardinality_::kManyInstances as int32;
         copy_ascii("Audio Module Class", &mut info.category);
-        copy_ascii(NAME, &mut info.name);
+        copy_ascii(self.0.name, &mut info.name);
         info.classFlags = 0;
         copy_ascii("Instrument|Synth", &mut info.subCategories);
         copy_ascii(VENDOR, &mut info.vendor);
-        copy_ascii(env!("CARGO_PKG_VERSION"), &mut info.version);
+        copy_ascii(self.0.version, &mut info.version);
         copy_ascii("VST 3.7", &mut info.sdkVersion);
         kResultOk
     }
 }
 
-#[cfg(target_os = "windows")]
-#[unsafe(no_mangle)]
-extern "system" fn InitDll() -> bool {
-    true
+pub fn factory(about: &'static About) -> *mut c_void {
+    ComWrapper::new(Factory(about)).to_com_ptr::<IPluginFactory>().map_or(std::ptr::null_mut(), |f| f.into_raw() as *mut c_void)
 }
 
-#[cfg(target_os = "windows")]
-#[unsafe(no_mangle)]
-extern "system" fn ExitDll() -> bool {
-    crate::ui::window::unregister();
-    true
-}
+/// Exports the functions a host calls to load the plugin described by a `static` [`About`].
+#[macro_export]
+macro_rules! vst3 {
+    ($about:path) => {
+        #[cfg(target_os = "windows")]
+        #[unsafe(no_mangle)]
+        extern "system" fn InitDll() -> bool {
+            true
+        }
 
-#[cfg(target_os = "macos")]
-#[unsafe(no_mangle)]
-extern "system" fn bundleEntry(_bundle: *mut c_void) -> bool {
-    true
-}
+        #[cfg(target_os = "windows")]
+        #[unsafe(no_mangle)]
+        extern "system" fn ExitDll() -> bool {
+            $crate::ui::window::unregister(&$about);
+            true
+        }
 
-#[cfg(target_os = "macos")]
-#[unsafe(no_mangle)]
-extern "system" fn bundleExit() -> bool {
-    true
-}
+        #[cfg(target_os = "macos")]
+        #[unsafe(no_mangle)]
+        extern "system" fn bundleEntry(_bundle: *mut std::ffi::c_void) -> bool {
+            true
+        }
 
-#[cfg(target_os = "linux")]
-#[unsafe(no_mangle)]
-extern "system" fn ModuleEntry(_library: *mut c_void) -> bool {
-    true
-}
+        #[cfg(target_os = "macos")]
+        #[unsafe(no_mangle)]
+        extern "system" fn bundleExit() -> bool {
+            true
+        }
 
-#[cfg(target_os = "linux")]
-#[unsafe(no_mangle)]
-extern "system" fn ModuleExit() -> bool {
-    true
-}
+        #[cfg(target_os = "linux")]
+        #[unsafe(no_mangle)]
+        extern "system" fn ModuleEntry(_library: *mut std::ffi::c_void) -> bool {
+            true
+        }
 
-#[unsafe(no_mangle)]
-extern "system" fn GetPluginFactory() -> *mut IPluginFactory {
-    ComWrapper::new(Factory)
-        .to_com_ptr::<IPluginFactory>()
-        .map_or(std::ptr::null_mut(), |f| f.into_raw())
+        #[cfg(target_os = "linux")]
+        #[unsafe(no_mangle)]
+        extern "system" fn ModuleExit() -> bool {
+            true
+        }
+
+        #[cfg(not(target_family = "wasm"))]
+        #[unsafe(no_mangle)]
+        extern "system" fn GetPluginFactory() -> *mut std::ffi::c_void {
+            $crate::plugin::factory(&$about)
+        }
+    };
 }

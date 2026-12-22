@@ -1,10 +1,7 @@
-//! The plugin's parameters: ids, ranges and how values are written out.
-//!
-//! Hosts see every parameter as `0..=1` ("normalized"); [`Param::plain`] turns that into the
-//! real value. Ids are saved in projects, so never renumber them: only add new ones at the end.
-//! Their names, and those of the choices, are saved in preset files, so never rename them either.
+//! The plugin's parameters. Their order and names are saved in projects and preset files, so only add
+//! new ones at the end and never rename any, see `ghostnote_kit::params`.
 
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use ghostnote_kit::params::{Param, Range, Values, choice, names, pct};
 
 use crate::dsp::model::{MODELS, TUNINGS};
 
@@ -54,33 +51,6 @@ pub enum P {
 
 pub const COUNT: usize = P::Tuning as usize + 1;
 
-/// Parameters only MIDI controllers move (through the host's controller mapping).
-pub const PITCH_BEND: u32 = 1000;
-pub const MOD_WHEEL: u32 = 1001;
-pub const SUSTAIN_PEDAL: u32 = 1002;
-/// Loads one of the presets; its value is only ever derived from the others, never saved.
-pub const PRESET: u32 = 1003;
-
-#[derive(Clone, Copy)]
-pub enum Range {
-    /// Percent, stored as `0..=1`.
-    Percent,
-    Linear(f32, f32),
-    /// Even steps on the knob are even ratios of the value.
-    Log(f32, f32),
-    Choice(&'static [&'static str]),
-}
-
-pub struct Param {
-    pub name: &'static str,
-    /// Label under the knob.
-    pub label: &'static str,
-    pub unit: &'static str,
-    pub range: Range,
-    /// Default as a plain value (choice index, percent as `0..=1`).
-    pub default: f32,
-}
-
 const GUITARS: [&str; MODELS.len()] = {
     let mut names = [""; MODELS.len()];
     let mut i = 0;
@@ -102,23 +72,7 @@ pub const DELAY_TIMES: [(&str, f32); 9] = [
     ("1/4 D", 1.5),
     ("1/2", 2.0),
 ];
-const DELAY_NAMES: [&str; DELAY_TIMES.len()] = {
-    let mut names = [""; DELAY_TIMES.len()];
-    let mut i = 0;
-    while i < names.len() {
-        names[i] = DELAY_TIMES[i].0;
-        i += 1;
-    }
-    names
-};
-
-const fn pct(name: &'static str, label: &'static str, default: f32) -> Param {
-    Param { name, label, unit: "%", range: Range::Percent, default }
-}
-
-const fn choice(name: &'static str, label: &'static str, names: &'static [&'static str], default: f32) -> Param {
-    Param { name, label, unit: "", range: Range::Choice(names), default }
-}
+const DELAY_NAMES: [&str; DELAY_TIMES.len()] = names(&DELAY_TIMES);
 
 pub static PARAMS: [Param; COUNT] = [
     choice("Guitar", "Guitar", &GUITARS, 0.0),
@@ -162,117 +116,15 @@ pub static PARAMS: [Param; COUNT] = [
     choice("Tuning", "Tuning", &TUNINGS, 0.0),
 ];
 
-impl Param {
-    pub fn plain(&self, norm: f32) -> f32 {
-        let n = norm.clamp(0.0, 1.0);
-        match self.range {
-            Range::Percent => n,
-            Range::Linear(lo, hi) => lo + (hi - lo) * n,
-            Range::Log(lo, hi) => lo * (hi / lo).powf(n),
-            Range::Choice(names) => (n * (names.len() - 1) as f32).round(),
-        }
-    }
-
-    pub fn normalized(&self, plain: f32) -> f32 {
-        match self.range {
-            Range::Percent => plain,
-            Range::Linear(lo, hi) => (plain - lo) / (hi - lo),
-            Range::Log(lo, hi) => (plain.max(lo) / lo).ln() / (hi / lo).ln(),
-            Range::Choice(names) => plain / (names.len() - 1) as f32,
-        }
-        .clamp(0.0, 1.0)
-    }
-
-    pub fn default_normalized(&self) -> f32 {
-        self.normalized(self.default)
-    }
-
-    /// Number of steps between the ends, 0 for a continuous parameter (as VST3 counts them).
-    pub fn steps(&self) -> i32 {
-        match self.range {
-            Range::Choice(names) => names.len() as i32 - 1,
-            _ => 0,
-        }
-    }
-
-    /// The value as text, without its unit.
-    pub fn number(&self, norm: f32) -> String {
-        let v = self.plain(norm);
-        match self.range {
-            Range::Percent => format!("{:.0}", v * 100.0),
-            Range::Choice(names) => names[v as usize].to_string(),
-            _ if self.unit == "dB" => format!("{v:+.1}"),
-            _ if self.unit == "Hz" => format!("{v:.1}"),
-            _ => format!("{v:.0}"),
-        }
-    }
-
-    pub fn text(&self, norm: f32) -> String {
-        match self.unit {
-            "" => self.number(norm),
-            "%" => format!("{}%", self.number(norm)),
-            unit => format!("{} {unit}", self.number(norm)),
-        }
-    }
-
-    /// Reads a number in the unit that is shown. `None` for choices and for what is no number.
-    pub fn from_number(&self, shown: f32) -> Option<f32> {
-        match self.range {
-            Range::Choice(_) => None,
-            _ if !shown.is_finite() => None,
-            Range::Percent => Some(self.normalized(shown / 100.0)),
-            _ => Some(self.normalized(shown)),
-        }
-    }
-
-    pub fn from_choice(&self, name: &str) -> Option<f32> {
-        let Range::Choice(names) = self.range else { return None };
-        let i = names.iter().position(|n| n.eq_ignore_ascii_case(name))?;
-        Some(self.normalized(i as f32))
-    }
-
-    /// Reads what [`text`](Self::text) or [`number`](Self::number) wrote.
-    pub fn parse(&self, text: &str) -> Option<f32> {
-        let text = text.trim();
-        if let Range::Choice(_) = self.range {
-            return self.from_choice(text);
-        }
-        let end = text.find(|c: char| !(c.is_ascii_digit() || "+-.".contains(c))).unwrap_or(text.len());
-        self.from_number(text[..end].parse().ok()?)
+impl From<P> for usize {
+    fn from(p: P) -> usize {
+        p as usize
     }
 }
 
-/// Current normalized values, shared by the audio thread, the host and the window.
-pub struct Values([AtomicU32; COUNT]);
-
-impl Default for Values {
-    fn default() -> Self {
-        Self(std::array::from_fn(|i| AtomicU32::new(PARAMS[i].default_normalized().to_bits())))
-    }
-}
-
-impl Values {
-    pub fn get(&self, i: usize) -> f32 {
-        f32::from_bits(self.0[i].load(Relaxed))
-    }
-
-    pub fn set(&self, i: usize, norm: f32) {
-        if norm.is_finite() {
-            self.0[i].store(norm.clamp(0.0, 1.0).to_bits(), Relaxed);
-        }
-    }
-
-    pub fn plain(&self, p: P) -> f32 {
-        PARAMS[p as usize].plain(self.get(p as usize))
-    }
-
-    pub fn choice(&self, p: P) -> usize {
-        self.plain(p) as usize
-    }
-
-    pub fn set_plain(&self, p: P, plain: f32) {
-        self.set(p as usize, PARAMS[p as usize].normalized(plain));
-    }
+/// Every parameter at its default.
+pub fn values() -> Values {
+    Values::new(&PARAMS)
 }
 
 #[cfg(test)]
@@ -281,14 +133,7 @@ mod tests {
 
     #[test]
     fn values_survive_the_trip_to_normalized_and_text() {
-        for p in &PARAMS {
-            assert!((p.plain(p.default_normalized()) - p.default).abs() < 1e-3 * p.default.abs().max(1.0), "{}", p.name);
-            for i in 0..=10 {
-                let n = p.normalized(p.plain(i as f32 / 10.0));
-                let back = p.parse(&p.text(n)).unwrap_or_else(|| panic!("{}: {}", p.name, p.text(n)));
-                assert!((back - n).abs() < 0.02, "{}: {n} became {back}", p.name);
-            }
-        }
+        ghostnote_kit::params::check(&PARAMS);
     }
 
     #[test]

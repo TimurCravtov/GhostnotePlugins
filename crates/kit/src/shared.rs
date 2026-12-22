@@ -1,11 +1,10 @@
 //! State shared by the audio thread, the host and the plugin's window, without locks.
 
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicUsize, Ordering::*};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::*};
 
-use crate::dsp::engine::{Note, StringView};
-use crate::params::Values;
+use crate::Note;
+use crate::params::{Param, Values};
 
-#[derive(Default)]
 pub struct Shared {
     pub values: Values,
     /// Pitch bend as a normalized `0..=1` value; the bits of `0.5` are the rest position.
@@ -14,7 +13,7 @@ pub struct Shared {
     pub pedal: AtomicBool,
     pub meter: [Float; 2],
     pub from_window: NoteQueue,
-    strings: [StringCell; 6],
+    view: Vec<Float>,
 }
 
 /// An `f32` that can be read and written from several threads.
@@ -31,40 +30,39 @@ impl Float {
     }
 }
 
-#[derive(Default)]
-struct StringCell {
-    level: Float,
-    fret: AtomicI32,
-    state: AtomicU32,
-}
-
 impl Shared {
-    pub fn new() -> Self {
-        let s = Self::default();
+    /// For a plugin with these parameters that shows `view` numbers in its window.
+    pub fn new(params: &'static [Param], view: usize) -> Self {
+        let s = Self {
+            values: Values::new(params),
+            bend: Float::default(),
+            wheel: Float::default(),
+            pedal: AtomicBool::default(),
+            meter: Default::default(),
+            from_window: NoteQueue::default(),
+            view: (0..view).map(|_| Float::default()).collect(),
+        };
         s.bend.set(0.5);
         s
     }
 
-    pub fn show_strings(&self, views: &[StringView; 6]) {
-        for (cell, v) in self.strings.iter().zip(views) {
-            cell.level.set(v.level);
-            cell.fret.store(v.fret.unwrap_or(0), Relaxed);
-            cell.state.store(v.fret.is_some() as u32 | (v.held as u32) << 1, Relaxed);
+    /// Shows the window what [`Engine::view`](crate::Engine::view) wrote.
+    pub fn show(&self, view: &[f32]) {
+        for (cell, v) in self.view.iter().zip(view) {
+            cell.set(*v);
         }
     }
 
-    pub fn strings(&self) -> [StringView; 6] {
-        std::array::from_fn(|i| {
-            let c = &self.strings[i];
-            let state = c.state.load(Relaxed);
-            StringView { level: c.level.get(), fret: (state & 1 != 0).then(|| c.fret.load(Relaxed)), held: state & 2 != 0 }
-        })
+    pub fn shown(&self, view: &mut [f32]) {
+        for (v, cell) in view.iter_mut().zip(&self.view) {
+            *v = cell.get();
+        }
     }
 }
 
 const QUEUE: usize = 64;
 
-/// Notes played by clicking the fretboard: one writer (the window), one reader (audio).
+/// Notes played by clicking in the window: one writer (the window), one reader (audio).
 pub struct NoteQueue {
     slots: [AtomicU32; QUEUE],
     head: AtomicUsize,

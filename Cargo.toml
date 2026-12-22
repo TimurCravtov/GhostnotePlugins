@@ -8,6 +8,7 @@ license = "Apache-2.0"
 repository = "https://github.com/TimurCravtov/GhostnotePlugins"
 
 [workspace.dependencies]
+ghostnote-kit = { path = "crates/kit" }
 ghostnote-presets = { path = "crates/presets" }
 vst3 = "0.3"
 tiny-skia = "0.11"

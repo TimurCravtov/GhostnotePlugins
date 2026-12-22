@@ -338,19 +338,19 @@ pub fn accent(name: &str) -> Ink {
     PALETTES[look(name).0].colors[0]
 }
 
+/// For the tests of the plugins: no two presets get the same sleeve.
+pub fn check(about: &'static crate::About) {
+    let sounds = about.sounds();
+    for (i, a) in sounds.iter().enumerate() {
+        for b in &sounds[..i] {
+            assert_ne!(look(&a.name), look(&b.name), "{} and {}", a.name, b.name);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::presets::PRESETS;
-
-    #[test]
-    fn every_preset_has_a_sleeve_of_its_own() {
-        for (i, a) in PRESETS.iter().enumerate() {
-            for b in &PRESETS[..i] {
-                assert_ne!(look(&a.name), look(&b.name), "{} and {}", a.name, b.name);
-            }
-        }
-    }
 
     #[test]
     fn a_name_always_gives_the_same_sleeve() {

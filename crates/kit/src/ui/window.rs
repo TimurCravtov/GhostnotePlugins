@@ -25,14 +25,17 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 use windows_sys::Win32::UI::Shell::{DragAcceptFiles, HDROP};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-use super::guitar;
 use super::paint::Fonts;
 use super::picker::Button;
 use super::{Changed, Editor, HEIGHT, WIDTH, dialogs};
+use crate::About;
 use crate::edits::Edits;
-use crate::presets;
 
-const CLASS_NAME: &str = "GhostnoteGuitarEditor";
+/// Every plugin registers its own window class.
+fn class_name(about: &About) -> Vec<u16> {
+    wide(&format!("Ghostnote{}Editor", about.short))
+}
+
 const WM_MOUSELEAVE: u32 = 0x02A3;
 /// Posted to ourselves when a button was clicked that opens a dialog.
 const WM_REQUEST: u32 = WM_APP + 1;
@@ -49,6 +52,7 @@ type SharedContent = Rc<RefCell<Content>>;
 
 /// The `IPlugView` handed to the host.
 pub struct EditorView {
+    about: &'static About,
     content: SharedContent,
     hwnd: Cell<HWND>,
     size: Cell<(i32, i32)>,
@@ -71,8 +75,8 @@ fn module() -> HMODULE {
     h
 }
 
-fn register() {
-    let name = wide(CLASS_NAME);
+fn register(about: &About) {
+    let name = class_name(about);
     let class = WNDCLASSEXW {
         cbSize: size_of::<WNDCLASSEXW>() as u32,
         style: CS_DBLCLKS,
@@ -92,8 +96,8 @@ fn register() {
 }
 
 /// Forgets the window class before the plugin is unloaded.
-pub fn unregister() {
-    unsafe { UnregisterClassW(wide(CLASS_NAME).as_ptr(), module()) };
+pub fn unregister(about: &About) {
+    unsafe { UnregisterClassW(class_name(about).as_ptr(), module()) };
 }
 
 fn scaled(scale: f32) -> (i32, i32) {
@@ -101,10 +105,11 @@ fn scaled(scale: f32) -> (i32, i32) {
 }
 
 impl EditorView {
-    pub fn new(edits: Edits) -> Option<Self> {
-        let editor = Editor::new(edits, Fonts::system(), presets::folder().as_deref());
+    pub fn new(about: &'static About, edits: Edits) -> Option<Self> {
+        let editor = Editor::new(about, edits, Fonts::system(), about.folder().as_deref());
         let size = scaled(unsafe { GetDpiForSystem() }.max(96) as f32 / 96.0);
         Some(Self {
+            about,
             content: Rc::new(RefCell::new(Content { editor, pixels: Vec::new(), size })),
             hwnd: Cell::new(std::ptr::null_mut()),
             size: Cell::new(size),
@@ -145,7 +150,7 @@ impl IPlugViewTrait for EditorView {
         if parent.is_null() || unsafe { self.isPlatformTypeSupported(kind) } != kResultTrue || !self.hwnd.get().is_null() {
             return kResultFalse;
         }
-        register();
+        register(self.about);
         let parent = parent as HWND;
         if !self.sized_by_host.get() {
             self.size.set(scaled(unsafe { GetDpiForWindow(parent) }.max(96) as f32 / 96.0));
@@ -156,7 +161,7 @@ impl IPlugViewTrait for EditorView {
         let hwnd = unsafe {
             CreateWindowExW(
                 0,
-                wide(CLASS_NAME).as_ptr(),
+                class_name(self.about).as_ptr(),
                 std::ptr::null(),
                 WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS,
                 0,
@@ -311,8 +316,9 @@ impl Content {
                 InvalidateRect(hwnd, std::ptr::null(), 0);
             },
             Changed::Motion => unsafe {
-                InvalidateRect(hwnd, &rect(0.0, guitar::Y, WIDTH, guitar::Y + guitar::H), 0);
-                InvalidateRect(hwnd, &rect(WIDTH - 180.0, 12.0, WIDTH, 34.0), 0);
+                for [x, y, w, h] in self.editor.motion_boxes() {
+                    InvalidateRect(hwnd, &rect(x, y, x + w, y + h), 0);
+                }
             },
         }
     }

@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = ["plugins/*"]
+
+[workspace.package]
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/TimurCravtov/GhostnotePlugins"
+
+[workspace.dependencies]
+vst3 = "0.3"
+tiny-skia = "0.11"
+ab_glyph = "0.2"
+windows-sys = "0.59"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+# The browser demos: same speed settings, but a panic stops the demo instead of unwinding.
+[profile.web]
+inherits = "release"
+panic = "abort"
+strip = true

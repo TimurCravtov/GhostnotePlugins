@@ -192,6 +192,19 @@ impl Canvas<'_> {
         }
     }
 
+    /// Copies a picture that was drawn at this scale, its top left corner at `x`, `y`.
+    pub fn picture(&mut self, pm: &Pixmap, x: f32, y: f32) {
+        let at = |v: f32| (v * self.scale).round() as i32;
+        self.pm.draw_pixmap(at(x), at(y), pm.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
+    }
+
+    /// How wide `text` would be.
+    pub fn width(&self, size: f32, bold: bool, text: &str) -> f32 {
+        let font = if bold { &self.fonts.bold } else { &self.fonts.regular };
+        let scaled = font.as_scaled(PxScale::from(size * font.height_unscaled() / font.units_per_em().unwrap_or(2048.0)));
+        text.chars().map(|c| scaled.h_advance(scaled.glyph_id(c))).sum()
+    }
+
     /// Text whose middle is at `y`. Returns its width.
     #[allow(clippy::too_many_arguments)]
     pub fn text(&mut self, x: f32, y: f32, size: f32, bold: bool, align: Align, ink: Ink, text: &str) -> f32 {

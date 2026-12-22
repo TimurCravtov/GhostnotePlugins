@@ -1,6 +1,7 @@
 //! The plugin's window: layout, drawing and mouse handling, independent of the platform.
 //! `window` puts it on screen.
 
+mod covers;
 pub mod guitar;
 mod hardware;
 pub mod paint;
@@ -26,6 +27,8 @@ const ROW: f32 = 104.0;
 const A0: f32 = std::f32::consts::PI * 0.75;
 const SWEEP: f32 = std::f32::consts::PI * 1.5;
 const PRESET_BOX: [f32; 4] = [WIDTH * 0.5 - 130.0, 10.0, 260.0, 28.0];
+/// Side of the sleeve in the preset box.
+const SMALL: f32 = 22.0;
 const TABS_Y: f32 = 50.0;
 const TABS_H: f32 = 28.0;
 
@@ -94,6 +97,11 @@ pub struct Editor {
     /// Layers, redrawn only when what they show changes.
     wood: Option<(usize, f32, Pixmap)>,
     knobs: Option<Knobs>,
+    /// The presets' sleeves, drawn when the menu first opens, and the small one in the header.
+    sleeves: Option<(f32, Vec<Pixmap>)>,
+    small: Option<(usize, f32, Pixmap)>,
+    /// The window with the open menu, without what the mouse changes.
+    shelf: Option<Pixmap>,
     still: Option<Pixmap>,
     frame: Option<Pixmap>,
     seen: [f32; crate::params::COUNT],
@@ -147,18 +155,34 @@ fn step_box(cell: [f32; 4], dir: i32) -> [f32; 4] {
     [if dir < 0 { mid - 24.0 } else { mid + 1.0 }, cell[1] + 50.0, 23.0, 17.0]
 }
 
-const MENU: [f32; 4] = [WIDTH * 0.5 - 330.0, 44.0, 660.0, 312.0];
+const MENU: [f32; 4] = [12.0, 46.0, WIDTH - 24.0, 514.0];
+/// Height of the title above a pack's shelves, which says who made it.
+const PACK_H: f32 = 40.0;
+const SHELF: usize = 7;
+const SHELF_H: f32 = 152.0;
 
-fn menu_box(i: usize) -> [f32; 4] {
-    let column = |g: &str| match g {
+/// Shelf and place of a preset in the menu: electric guitars fill the first shelves, basses the
+/// rest of the second one, acoustics the third.
+fn place(i: usize) -> (usize, usize) {
+    let kind = |g: &str| match g {
         "Acoustic" => 1,
         "Bass" => 2,
         _ => 0,
     };
-    let col = column(PRESETS[i].group);
-    let row = PRESETS[..i].iter().filter(|p| column(p.group) == col).count();
-    let w = (MENU[2] - 24.0) / 3.0;
-    [MENU[0] + 12.0 + w * col as f32, MENU[1] + 36.0 + 26.0 * row as f32, w - 6.0, 25.0]
+    let own = kind(PRESETS[i].group);
+    let nth = PRESETS[..i].iter().filter(|p| kind(p.group) == own).count();
+    match own {
+        1 => (2, nth),
+        2 => (1, 3 + nth),
+        _ => (nth / SHELF, nth % SHELF),
+    }
+}
+
+/// The part of the menu that belongs to a preset, with its sleeve in the top left corner.
+fn menu_box(i: usize) -> [f32; 4] {
+    let (shelf, nth) = place(i);
+    let w = (MENU[2] - 26.0) / SHELF as f32;
+    [MENU[0] + 24.0 + w * nth as f32, MENU[1] + PACK_H + 28.0 + SHELF_H * shelf as f32, w, SHELF_H - 26.0]
 }
 
 impl Editor {
@@ -174,6 +198,9 @@ impl Editor {
             phase: 0.0,
             wood: None,
             knobs: None,
+            sleeves: None,
+            small: None,
+            shelf: None,
             still: None,
             frame: None,
             seen: [f32::NAN; crate::params::COUNT],
@@ -297,8 +324,8 @@ impl Editor {
             None => {
                 let target = self.target(x, y);
                 if target != self.hover {
-                    // Fret markers are drawn with the strings, the rest with the panels.
-                    let quiet = |t: Option<Target>| matches!(t, None | Some(Target::Fret(..)));
+                    // Fret markers and sleeves are drawn on every frame, the rest with the panels.
+                    let quiet = |t: Option<Target>| matches!(t, None | Some(Target::Fret(..) | Target::Preset(_)));
                     self.stale |= !(quiet(target) && quiet(self.hover));
                     self.hover = target;
                 }
@@ -448,6 +475,13 @@ impl Editor {
             self.knobs = Some(Knobs::new(scale, &self.fonts)?);
             self.stale = true;
         }
+        if let Some(i) = self.preset.filter(|i| self.small.as_ref().is_none_or(|(k, s, _)| (*k, *s) != (*i, scale))) {
+            self.small = covers::sleeve(PRESETS[i].name, SMALL, scale, &self.fonts).map(|pm| (i, scale, pm));
+        }
+        if self.menu && self.sleeves.as_ref().is_none_or(|(s, _)| *s != scale) {
+            let all: Option<Vec<_>> = PRESETS.iter().map(|p| covers::sleeve(p.name, covers::SIZE, scale, &self.fonts)).collect();
+            self.sleeves = Some((scale, all?));
+        }
         if self.stale {
             let mut still = self.still.take()?;
             // Copied, not blended: this runs for every step of a knob.
@@ -455,19 +489,32 @@ impl Editor {
             self.panels(&mut Canvas { pm: &mut still, scale, fonts: &self.fonts });
             self.still = Some(still);
             self.stale = false;
+            self.shelf = None;
+        }
+        if !self.menu {
+            self.shelf = None;
+        } else if self.shelf.is_none() {
+            let mut shelf = self.still.clone()?;
+            let mut c = Canvas { pm: &mut shelf, scale, fonts: &self.fonts };
+            guitar::draw_strings(&mut c, &self.model(), &self.strings, self.phase, None);
+            self.draw_menu(&mut c);
+            self.shelf = Some(shelf);
         }
         let mut frame = self.frame.take()?;
-        frame.data_mut().copy_from_slice(self.still.as_ref()?.data());
+        frame.data_mut().copy_from_slice(self.shelf.as_ref().or(self.still.as_ref())?.data());
         let mut c = Canvas { pm: &mut frame, scale, fonts: &self.fonts };
-        let hover = match self.hover {
-            Some(Target::Fret(s, f)) if !self.menu => Some((s, f)),
-            _ => None,
-        };
-        guitar::draw_strings(&mut c, &self.model(), &self.strings, self.phase, hover);
-        self.draw_meter(&mut c);
         if self.menu {
-            self.draw_menu(&mut c);
+            if let Some(Target::Preset(i)) = self.hover {
+                self.sleeve(&mut c, i, true);
+            }
+        } else {
+            let hover = match self.hover {
+                Some(Target::Fret(s, f)) => Some((s, f)),
+                _ => None,
+            };
+            guitar::draw_strings(&mut c, &self.model(), &self.strings, self.phase, hover);
         }
+        self.draw_meter(&mut c);
         self.frame = Some(frame);
         self.frame.as_ref()
     }
@@ -531,7 +578,12 @@ impl Editor {
             Some(i) => {
                 let edited = !PRESETS[i].matches(&self.edits.shared.values);
                 let name = if edited { format!("{} (edited)", PRESETS[i].name) } else { PRESETS[i].name.to_string() };
-                c.text(mid, y + h * 0.5, 12.5, true, Align::Center, theme::TEXT_HI, &name);
+                // The sleeve and the name are centred together.
+                let left = mid - (SMALL + 9.0 + c.width(12.5, true, &name)) * 0.5;
+                if let Some((_, _, pm)) = &self.small {
+                    c.picture(pm, left, y + (h - SMALL) * 0.5);
+                }
+                c.text(left + SMALL + 9.0, y + h * 0.5, 12.5, true, Align::Left, theme::TEXT_HI, &name);
             }
             None => {
                 c.text(mid, y + h * 0.5, 12.5, false, Align::Center, theme::TEXT, "Choose a preset");
@@ -609,23 +661,44 @@ impl Editor {
     }
 
     fn draw_menu(&self, c: &mut Canvas) {
-        c.rect(0.0, 44.0, WIDTH, HEIGHT - 44.0, Ink(0, 0, 0, 0.45));
         let [x, y, w, h] = MENU;
-        c.round(x, y + 6.0, w, h, 12.0, Ink(0, 0, 0, 0.35));
-        c.round(x, y, w, h, 10.0, Ink::hex(0x232323));
-        c.outline(x + 0.5, y + 0.5, w - 1.0, h - 1.0, 10.0, 1.0, theme::LINE);
-        let col = (w - 24.0) / 3.0;
-        for (i, title) in ["Electric", "Acoustic", "Bass"].iter().enumerate() {
-            c.text(x + 22.0 + col * i as f32, y + 20.0, 11.0, true, Align::Left, theme::TEXT_SUB, title);
+        // Only what is left of the window around the menu, which hides the rest.
+        let shade = Ink(0, 0, 0, 0.5);
+        c.rect(0.0, y - 2.0, x, HEIGHT, shade);
+        c.rect(x + w, y - 2.0, WIDTH - x - w, HEIGHT, shade);
+        c.rect(x, y + h, w, HEIGHT - y - h, shade);
+        c.rect(x, y, w, h, Ink::hex(0x1a1a1a));
+        c.outline(x + 0.5, y + 0.5, w - 1.0, h - 1.0, 0.0, 1.0, Ink(255, 255, 255, 0.14));
+        let mark = hardware::ghost(c, x + 24.0, y + 23.0, 17.0, theme::TEXT_HI);
+        let name = c.text(x + 24.0 + mark + 8.0, y + 23.5, 14.0, true, Align::Left, theme::TEXT_HI, "Ghostnote");
+        let count = format!("{} presets", PRESETS.len());
+        c.text(x + 24.0 + mark + 8.0 + name + 9.0, y + 24.0, 11.0, false, Align::Left, theme::TEXT_SUB, &count);
+        c.rect(x + 24.0, y + PACK_H, w - 48.0, 1.0, Ink(255, 255, 255, 0.1));
+        for (shelf, nth, title) in [(0, 0, "Electric"), (1, 3, "Bass"), (2, 0, "Acoustic")] {
+            let col = (w - 26.0) / SHELF as f32;
+            c.text(x + 24.0 + col * nth as f32, y + PACK_H + 15.0 + SHELF_H * shelf as f32, 11.0, true, Align::Left, theme::TEXT_SUB, title);
         }
-        for (i, p) in PRESETS.iter().enumerate() {
-            let [bx, by, bw, bh] = menu_box(i);
-            let (hot, now) = (self.hover == Some(Target::Preset(i)), self.preset == Some(i));
-            if hot || now {
-                c.round(bx, by, bw, bh, 5.0, Ink(255, 255, 255, if hot { 0.12 } else { 0.06 }));
-            }
-            let ink = if hot || now { theme::TEXT_HI } else { theme::TEXT };
-            c.text(bx + 10.0, by + bh * 0.5, 12.5, now, Align::Left, ink, p.name);
+        for i in 0..PRESETS.len() {
+            self.sleeve(c, i, false);
+        }
+    }
+
+    /// A preset in the menu.
+    fn sleeve(&self, c: &mut Canvas, i: usize, hot: bool) {
+        let Some(pm) = self.sleeves.as_ref().and_then(|(_, all)| all.get(i)) else { return };
+        let [x, y, ..] = menu_box(i);
+        let now = self.preset == Some(i);
+        // The one that is loaded is half out of its sleeve, the one under the mouse a little.
+        let out = if now { 15.0 } else if hot { 7.0 } else { 0.0 };
+        if out > 0.0 {
+            let mid = covers::SIZE * 0.5;
+            covers::record(c, x + mid + out, y + mid, covers::accent(PRESETS[i].name));
+        }
+        c.rect(x + 1.0, y + 2.0, covers::SIZE + 1.0, covers::SIZE + 1.5, Ink(0, 0, 0, 0.45));
+        c.picture(pm, x, y);
+        if hot || now {
+            let ink = Ink(255, 255, 255, if hot { 0.95 } else { 0.6 });
+            c.outline(x - 0.5, y - 0.5, covers::SIZE + 1.0, covers::SIZE + 1.0, 0.0, 1.5, ink);
         }
     }
 }

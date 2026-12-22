@@ -1,5 +1,5 @@
 // Runs a plugin in the page: its window here, its sound in the audio thread (public/demo/worklet.js).
-// The functions called on `x` are the ones that src/web.rs of the plugin exports.
+// The functions called on `x` are the ones that crates/kit/src/web.rs exports.
 
 const KEYS = "awsedftgyhujkolp";
 

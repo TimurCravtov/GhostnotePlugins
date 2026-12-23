@@ -60,6 +60,13 @@ impl Fonts {
         }
     }
 
+    /// Inter, which is made for the same job as Apple's own font. That one is a single file for all
+    /// weights, which the text drawing here can't take apart.
+    #[cfg(target_os = "macos")]
+    pub fn system() -> Self {
+        Self::embedded()
+    }
+
     /// Inter, cut down to Latin letters. Looks the same everywhere: the browser demo and the
     /// screenshots use it.
     pub fn embedded() -> Self {

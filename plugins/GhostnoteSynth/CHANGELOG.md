@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- The window works on macOS too, with everything it does on Windows: saving, installing and sharing presets as well
+
 ## 1.0.0
 
 First release.

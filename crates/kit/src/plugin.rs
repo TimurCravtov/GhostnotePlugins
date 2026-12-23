@@ -549,7 +549,7 @@ impl IEditControllerTrait for Component {
 
     unsafe fn createView(&self, name: FIDString) -> *mut IPlugView {
         let wanted = !name.is_null() && unsafe { std::ffi::CStr::from_ptr(name) }.to_bytes() == b"editor";
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         if wanted {
             let edits = crate::edits::Edits { shared: Arc::clone(&self.shared), handler: Arc::clone(&self.handler) };
             if let Some(view) = crate::ui::window::EditorView::new(self.about, edits) {

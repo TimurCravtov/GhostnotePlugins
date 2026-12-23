@@ -2,12 +2,10 @@
 //! platform. `window` puts it on screen. What is special about a plugin is its [`Face`].
 
 pub mod covers;
-#[cfg(windows)]
-mod dialogs;
 pub mod hardware;
 pub mod paint;
 pub mod picker;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 pub mod window;
 
 use std::path::Path;

@@ -4,11 +4,11 @@ import { Image } from "astro:assets";
 import PluginPage from "@site/layouts/PluginPage.astro";
 import type { Plugin } from "@site/data";
 import main from "./media/tutti.png";
-import timpani from "./media/timpani.png";
+import violin from "./media/solo-violin.png";
 import presets from "./media/presets.png";
 interface Props { plugin: Plugin }
 ---
-<PluginPage plugin={Astro.props.plugin} picture={main} alt="The Ghostnote Orchestra window: the instruments by family, the stage seen from above, the articulations and a keyboard">
+<PluginPage plugin={Astro.props.plugin} picture={main} alt="The Ghostnote Orchestra window: a picture of the instruments, the stage seen from above, the articulations and a keyboard">
   <section class="wrap section">
     <div class="head">
       <h2>From piccolo to tam-tam</h2>
@@ -25,12 +25,12 @@ interface Props { plugin: Plugin }
   </section>
 
   <section class="wrap section split">
-    <div class="head"><h2>Everybody has a seat</h2><p>Instruments sit on the stage as in an orchestra, left to right and front to back. Click one to play it, and choose the size of the hall.</p></div>
-    <Image src={timpani} alt="The percussion family with the timpani chosen at the back of the stage" widths={[640, 1120, 2080]} sizes="(max-width:820px) 100vw, 640px" />
+    <div class="head"><h2>Play on the picture</h2><p>Every instrument is drawn, and shows its notes: fingers on the strings, valves, slides and bars. Click it to play. On the stage beside it everybody sits as in an orchestra.</p></div>
+    <Image src={violin} alt="A violin with a chord on its strings, its seat on the stage beside it" widths={[640, 1120, 2080]} sizes="(max-width:820px) 100vw, 640px" />
   </section>
 
   <section class="wrap section split">
-    <div class="head"><h2>36 presets to start from</h2><p>Soloists, sections, rolls, swells and the full orchestra. Loading one never changes your tuning or volume.</p></div>
+    <div class="head"><h2>59 presets to start from</h2><p>Soloists, sections, rolls, swells and the full orchestra. Loading one never changes your tuning or volume.</p></div>
     <Image src={presets} alt="The preset picker, a list of all sounds by family" widths={[640, 1120, 2080]} sizes="(max-width:820px) 100vw, 640px" />
   </section>
 
@@ -40,8 +40,8 @@ interface Props { plugin: Plugin }
       <tbody>
         <tr><th>Format</th><td>VST3 instrument, 64-bit</td></tr>
         <tr><th>Windows</th><td>Windows 10 or newer</td></tr>
-        <tr><th>macOS</th><td>macOS 11 or newer, Apple silicon and Intel. Your DAW shows the controls as a list; the window is Windows only for now.</td></tr>
-        <tr><th>Linux</th><td>x86-64. Controls as a list, as on macOS.</td></tr>
+        <tr><th>macOS</th><td>macOS 11 or newer, Apple silicon and Intel.</td></tr>
+        <tr><th>Linux</th><td>x86-64. Your DAW shows the controls as a list; there is no window on Linux yet.</td></tr>
         <tr><th>MIDI</th><td>Notes, velocity, pitch bend (two semitones), mod wheel, sustain pedal, key switches</td></tr>
         <tr><th>Automation</th><td>All 24 parameters</td></tr>
       </tbody>

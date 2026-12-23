@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- The window works on macOS too, with everything it does on Windows: saving, installing and sharing presets as well
+
 ## 1.1.0
 
 - Save your own sounds, install other people's and share packs. How it works: [docs/PRESETS.md](https://github.com/TimurCravtov/GhostnotePlugins/blob/main/docs/PRESETS.md)

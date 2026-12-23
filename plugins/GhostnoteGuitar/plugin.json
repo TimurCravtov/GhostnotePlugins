@@ -7,6 +7,6 @@
   "formats": ["VST3"],
   "tagline": "Seven guitars that play like guitars",
   "summary": "Electric, hollow-body, acoustic, nylon, 12-string and bass guitars. Every string is a physical model, with its own amp, cabinets and effects.",
-  "window": ["windows"],
+  "window": ["windows", "macos"],
   "cover": "crunch-rhythm"
 }

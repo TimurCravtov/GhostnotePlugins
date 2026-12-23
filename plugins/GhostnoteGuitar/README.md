@@ -10,8 +10,8 @@ and effects.
 
 ![The window of Ghostnote Guitar](page/media/clean-chime.png)
 
-It is an instrument, not an effect: it turns notes into guitar. The window is Windows only for now;
-on macOS and Linux your DAW shows the parameters as a list.
+It is an instrument, not an effect: it turns notes into guitar. The window works on Windows and
+macOS; on Linux your DAW shows the parameters as a list for now.
 
 ## Playing it
 

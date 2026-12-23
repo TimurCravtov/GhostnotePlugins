@@ -1,7 +1,4 @@
-//! The editor as a child window of whatever window the host gives us (Windows only).
-//!
-//! VST3 calls every method here on the host's GUI thread, which also runs the message loop that
-//! dispatches to `wnd_proc`, so nothing in this file is ever used by two threads.
+//! On Windows the editor is a child window, whose messages arrive in `wnd_proc`.
 
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
@@ -25,11 +22,11 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 use windows_sys::Win32::UI::Shell::{DragAcceptFiles, HDROP};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-use super::paint::Fonts;
-use super::picker::Button;
-use super::{Changed, Editor, HEIGHT, WIDTH, dialogs};
+use super::{Content, SMALLEST, SharedContent, answer, dialogs, install, scaled};
 use crate::About;
 use crate::edits::Edits;
+use crate::ui::paint::Fonts;
+use crate::ui::{Changed, Editor};
 
 /// Every plugin registers its own window class.
 fn class_name(about: &About) -> Vec<u16> {
@@ -40,15 +37,6 @@ const WM_MOUSELEAVE: u32 = 0x02A3;
 /// Posted to ourselves when a button was clicked that opens a dialog.
 const WM_REQUEST: u32 = WM_APP + 1;
 const TIMER: usize = 1;
-
-struct Content {
-    editor: Editor,
-    /// The frame as Windows wants it: BGRA.
-    pixels: Vec<u32>,
-    size: (i32, i32),
-}
-
-type SharedContent = Rc<RefCell<Content>>;
 
 /// The `IPlugView` handed to the host.
 pub struct EditorView {
@@ -100,17 +88,13 @@ pub fn unregister(about: &About) {
     unsafe { UnregisterClassW(class_name(about).as_ptr(), module()) };
 }
 
-fn scaled(scale: f32) -> (i32, i32) {
-    ((WIDTH * scale).round() as i32, (HEIGHT * scale).round() as i32)
-}
-
 impl EditorView {
     pub fn new(about: &'static About, edits: Edits) -> Option<Self> {
         let editor = Editor::new(about, edits, Fonts::system(), about.folder().as_deref());
         let size = scaled(unsafe { GetDpiForSystem() }.max(96) as f32 / 96.0);
         Some(Self {
             about,
-            content: Rc::new(RefCell::new(Content { editor, pixels: Vec::new(), size })),
+            content: Content::new(editor, size),
             hwnd: Cell::new(std::ptr::null_mut()),
             size: Cell::new(size),
             sized_by_host: Cell::new(false),
@@ -231,7 +215,7 @@ impl IPlugViewTrait for EditorView {
     unsafe fn checkSizeConstraint(&self, rect: *mut ViewRect) -> tresult {
         let Some(r) = (unsafe { rect.as_mut() }) else { return kInvalidArgument };
         // Any shape works (the picture is centred); it just has to stay readable.
-        let (w, h) = scaled(0.6);
+        let (w, h) = scaled(SMALLEST);
         r.right = r.left + (r.right - r.left).max(w);
         r.bottom = r.top + (r.bottom - r.top).max(h);
         kResultTrue
@@ -251,73 +235,37 @@ impl IPlugViewContentScaleSupportTrait for EditorView {
 }
 
 impl Content {
-    /// Scale and top left corner of the picture inside the window.
-    fn fit(&self) -> (f32, i32, i32) {
-        let (w, h) = self.size;
-        let scale = (w as f32 / WIDTH).min(h as f32 / HEIGHT).max(0.1);
-        let (pw, ph) = scaled(scale);
-        (scale, (w - pw) / 2, (h - ph) / 2)
-    }
-
-    fn to_units(&self, x: i32, y: i32) -> (f32, f32) {
-        let (scale, ox, oy) = self.fit();
-        ((x - ox) as f32 / scale, (y - oy) as f32 / scale)
-    }
-
     fn paint(&mut self, hwnd: HWND) {
-        let (scale, ox, oy) = self.fit();
         let (w, h) = self.size;
         let mut ps: PAINTSTRUCT = unsafe { std::mem::zeroed() };
         let dc = unsafe { BeginPaint(hwnd, &mut ps) };
-        if w > 0 && h > 0 {
-            self.pixels.resize((w * h) as usize, 0);
-            if let Some(frame) = self.editor.render(scale) {
-                let (fw, fh) = (frame.width() as i32, frame.height() as i32);
-                if (fw, fh) != (w, h) {
-                    self.pixels.fill(0xff0f0f0f);
-                }
-                for y in 0..fh.min(h - oy) {
-                    let src = &frame.pixels()[(y * fw) as usize..][..fw.min(w - ox) as usize];
-                    let dst = &mut self.pixels[((y + oy) * w + ox) as usize..];
-                    for (d, s) in dst.iter_mut().zip(src) {
-                        *d = 0xff00_0000 | (s.red() as u32) << 16 | (s.green() as u32) << 8 | s.blue() as u32;
-                    }
-                }
-                let mut info: BITMAPINFO = unsafe { std::mem::zeroed() };
-                info.bmiHeader = BITMAPINFOHEADER {
-                    biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                    biWidth: w,
-                    // Negative: the first row is the top one.
-                    biHeight: -h,
-                    biPlanes: 1,
-                    biBitCount: 32,
-                    biCompression: BI_RGB,
-                    ..info.bmiHeader
-                };
-                let bits = self.pixels.as_ptr() as *const c_void;
-                unsafe { StretchDIBits(dc, 0, 0, w, h, 0, 0, w, h, bits, &info, DIB_RGB_COLORS, SRCCOPY) };
-            }
+        if self.compose() {
+            let mut info: BITMAPINFO = unsafe { std::mem::zeroed() };
+            info.bmiHeader = BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                // Negative: the first row is the top one.
+                biHeight: -h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB,
+                ..info.bmiHeader
+            };
+            let bits = self.pixels.as_ptr() as *const c_void;
+            unsafe { StretchDIBits(dc, 0, 0, w, h, 0, 0, w, h, bits, &info, DIB_RGB_COLORS, SRCCOPY) };
         }
         unsafe { EndPaint(hwnd, &ps) };
     }
 
     fn invalidate(&self, hwnd: HWND, changed: Changed) {
-        let (scale, ox, oy) = self.fit();
-        let px = |v: f32, o: i32| (v * scale) as i32 + o;
-        let rect = |x0: f32, y0: f32, x1: f32, y1: f32| RECT {
-            left: px(x0, ox),
-            top: px(y0, oy),
-            right: px(x1, ox) + 1,
-            bottom: px(y1, oy) + 1,
-        };
         match changed {
             Changed::Nothing => {}
             Changed::All => unsafe {
                 InvalidateRect(hwnd, std::ptr::null(), 0);
             },
             Changed::Motion => unsafe {
-                for [x, y, w, h] in self.editor.motion_boxes() {
-                    InvalidateRect(hwnd, &rect(x, y, x + w, y + h), 0);
+                for [left, top, right, bottom] in self.moving() {
+                    InvalidateRect(hwnd, &RECT { left, top, right, bottom }, 0);
                 }
             },
         }
@@ -401,38 +349,6 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM, content: &SharedContent)
         _ => return None,
     }
     Some(0)
-}
-
-/// Does what a button of the preset picker asked for.
-fn answer(hwnd: HWND, content: &SharedContent) {
-    let Ok(mut c) = content.try_borrow_mut() else { return };
-    let (Some(button), Some(folder)) = (c.editor.take_request(), c.editor.folder().map(|f| f.to_path_buf())) else { return };
-    let name = c.editor.proposal(button);
-    drop(c);
-    // The dialogs can only start in a folder that exists.
-    let _ = std::fs::create_dir_all(&folder);
-    match button {
-        Button::Folder => dialogs::show(hwnd, &folder),
-        Button::Install => install(content, &dialogs::open(hwnd, &folder)),
-        Button::Save | Button::Share(_) => {
-            // A pack is shared to give it away, so it doesn't start among the player's own.
-            let share = button != Button::Save;
-            let start = if share { folder.ancestors().nth(3).unwrap_or(&folder) } else { &folder };
-            let Some(path) = dialogs::save(hwnd, start, &name, share) else { return };
-            if let Ok(mut c) = content.try_borrow_mut() {
-                c.editor.save(button, &path);
-            }
-        }
-    }
-}
-
-fn install(content: &SharedContent, files: &[std::path::PathBuf]) {
-    for file in files {
-        let text = ghostnote_presets::library::open(file).ok();
-        if let Ok(mut c) = content.try_borrow_mut() {
-            c.editor.install(text.as_deref());
-        }
-    }
 }
 
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {

@@ -7,6 +7,6 @@
   "formats": ["VST3"],
   "tagline": "Wobbles, growls and everything around them",
   "summary": "A wavetable synthesizer for dubstep: two oscillators with sixteen tables, a filter that speaks vowels, a lane that draws the wobble step by step, and effects.",
-  "window": ["windows"],
+  "window": ["windows", "macos"],
   "cover": "window"
 }

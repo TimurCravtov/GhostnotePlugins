@@ -11,7 +11,7 @@ of a real orchestra; for that you need a sample library.
 
 ![The window of Ghostnote Orchestra](page/media/tutti.png)
 
-The window is Windows only for now; on macOS and Linux your DAW shows the parameters as a list.
+The window works on Windows and macOS; on Linux your DAW shows the parameters as a list for now.
 
 | Family | Instruments |
 | --- | --- |

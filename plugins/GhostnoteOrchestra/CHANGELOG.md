@@ -8,6 +8,7 @@ A window like that of Ghostnote Guitar.
 - Play on the picture: strings, bars, bells, pipes, harp and timpani sound where you click, and you can drag over them
 - Ensembles show who is in them and who plays each note; click one to choose it
 - Knobs, switches and metal panels like the guitar's
+- The window works on macOS too, with everything it does on Windows: saving, installing and sharing presets as well
 - 23 more presets, so every instrument has one
 - The sound, the parameters and saved projects stay as they are
 

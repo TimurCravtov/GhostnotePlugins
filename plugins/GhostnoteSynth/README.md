@@ -8,7 +8,7 @@ also leads, keys, pads and arpeggios. Nothing is sampled. All waves are calculat
 
 ![The window of Ghostnote Synth](page/media/window.png)
 
-The window is Windows only for now; on macOS and Linux your DAW shows the parameters as a list.
+The window works on Windows and macOS; on Linux your DAW shows the parameters as a list for now.
 
 ## How it works
 

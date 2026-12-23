@@ -29,7 +29,7 @@ Rainy Days.gnpack        a pack
 Live set/                a folder of .gnpreset files is shown as a pack too
 ```
 
-The plugin has its window on Windows only for now, so elsewhere it plays only its built-in presets. The
+The plugin has no window on Linux yet, so there it plays only its built-in presets. The
 demo on the website saves presets as downloads and forgets installed ones when the page is closed.
 
 ## What is inside

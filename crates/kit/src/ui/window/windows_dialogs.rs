@@ -1,6 +1,4 @@
 //! Windows' own dialogs for preset files, and files dropped on the window.
-//!
-//! A dialog runs its own message loop: the editor must not be borrowed while one is open.
 
 use std::ffi::OsString;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -13,6 +11,9 @@ use windows_sys::Win32::UI::Controls::Dialogs::{
 };
 use windows_sys::Win32::UI::Shell::{DragFinish, DragQueryFileW, HDROP, ShellExecuteW};
 use windows_sys::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, SW_SHOWNORMAL};
+
+/// The window that a dialog belongs to.
+pub type Owner = HWND;
 
 fn wide(s: &Path) -> Vec<u16> {
     s.as_os_str().encode_wide().chain([0]).collect()
@@ -49,7 +50,7 @@ fn ask(hwnd: HWND, folder: &Path, title: &str, filter: &str, name: &str, size: u
 }
 
 /// Where to save a preset or pack.
-pub fn save(hwnd: HWND, folder: &Path, name: &str, pack: bool) -> Option<PathBuf> {
+pub fn save(hwnd: Owner, folder: &Path, name: &str, pack: bool) -> Option<PathBuf> {
     use ghostnote_presets::library::{PACK_FILE, PRESET_FILE, file_stem};
     let (title, filter, extension) = if pack {
         ("Share as a preset pack", "Preset pack (*.gnpack)|*.gnpack", PACK_FILE)
@@ -59,20 +60,11 @@ pub fn save(hwnd: HWND, folder: &Path, name: &str, pack: bool) -> Option<PathBuf
     let file = ask(hwnd, folder, title, filter, &file_stem(name), 4096, Some(extension))?;
     let len = file.iter().position(|c| *c == 0)?;
     let path = PathBuf::from(OsString::from_wide(&file[..len]));
-    // Without the right ending the plugin would never find it again.
-    if path.extension().is_some_and(|e| e.eq_ignore_ascii_case(extension)) {
-        return Some(path);
-    }
-    let mut path = path.into_os_string();
-    path.push(".");
-    path.push(extension);
-    let path = PathBuf::from(path);
-    // Windows asked about replacing the other name, not this one.
-    (!path.exists()).then_some(path)
+    super::with_ending(&path, extension)
 }
 
 /// Preset files to install.
-pub fn open(hwnd: HWND, folder: &Path) -> Vec<PathBuf> {
+pub fn open(hwnd: Owner, folder: &Path) -> Vec<PathBuf> {
     let filter = "Presets and packs (*.gnpreset, *.gnpack)|*.gnpreset;*.gnpack|All files|*.*";
     ask(hwnd, folder, "Install presets", filter, "", 32768, None).map_or(Vec::new(), |file| chosen(&file))
 }
@@ -85,7 +77,7 @@ fn chosen(file: &[u16]) -> Vec<PathBuf> {
     if names.is_empty() { vec![first] } else { names.iter().map(|n| first.join(n)).collect() }
 }
 
-pub fn show(hwnd: HWND, folder: &Path) {
+pub fn show(hwnd: Owner, folder: &Path) {
     let verb: Vec<u16> = "open".encode_utf16().chain([0]).collect();
     let none = std::ptr::null();
     unsafe { ShellExecuteW(GetAncestor(hwnd, GA_ROOT), verb.as_ptr(), wide(folder).as_ptr(), none, none, SW_SHOWNORMAL) };

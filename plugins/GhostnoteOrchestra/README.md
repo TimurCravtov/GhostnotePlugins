@@ -28,6 +28,9 @@ One copy of the plugin plays one instrument, so give each instrument its own cha
 
 - **Choose** an instrument from its family, or by its dot on the stage. The keyboard shows its range in
   white. Notes outside it play too, but a real player couldn't.
+- **Play on the picture**: click or drag over strings, bars, bells, organ pipes and timpani. What is
+  blown or sung goes from low on the left to high on the right. In the picture of an ensemble, a click
+  chooses one of its instruments.
 - **Loudness** changes the tone, not only the level. It comes from the velocity and the Dynamics knob,
   which can be automated. The mod wheel makes a crescendo from there.
 - **Articulations**
@@ -65,11 +68,11 @@ Copy that folder to your VST3 folder, or leave out `--bundle-only` to get an ins
 ## Working on it
 
 The instruments are numbers in `src/dsp/model.rs`, the notes are made in `src/dsp/voice.rs`, the parameters are in
-`src/params.rs` and the window in `src/ui`. What it shares with the other plugins is in `crates/kit`. Projects save an
+`src/params.rs` and the window in `src/ui`, with a drawing of each instrument in `src/ui/picture`. What it shares with the other plugins is in `crates/kit`. Projects save an
 instrument by its place in the list, so add new ones at the end.
 
 ```sh
 cargo test --release -p ghostnote-orchestra                                    # tuning, dynamics, articulations, no allocation
 cargo run --release -p ghostnote-orchestra --example render -- out             # every preset as a WAV, with level and load
-cargo run --release -p ghostnote-orchestra --example screenshot -- out 2       # the window as PNG files
+cargo run --release -p ghostnote-orchestra --example screenshot -- out 2       # the window as PNG files; add `all` for every instrument
 ```

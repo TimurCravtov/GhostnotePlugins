@@ -1,6 +1,7 @@
-//! The window: the instruments by family and on the stage, how they are played, a keyboard and the
-//! controls.
+//! The window: the instruments by family, a picture of the one that is chosen to play on, how it is
+//! played, a keyboard and the controls.
 
+pub mod picture;
 pub mod stage;
 
 use ghostnote_kit::Note;
@@ -10,19 +11,20 @@ use ghostnote_kit::ui::hardware::{self, Finish};
 use ghostnote_kit::ui::paint::*;
 use ghostnote_kit::ui::{Control, Face, Kind, Own, Scene, WIDTH, inside};
 
+use picture::Under;
+
 use crate::dsp::engine::{keys_down, switched};
 use crate::dsp::model::{FAMILIES, Family, MODELS, Sound};
 use crate::params::{ARTICULATION_NAMES, P, PARAMS};
 
 const ROW: f32 = 104.0;
 const TABS_Y: f32 = 50.0;
-const TABS_H: f32 = 28.0;
+const TABS_H: f32 = 27.0;
 /// The instruments of the open family.
-const GRID: [f32; 4] = [12.0, 86.0, 610.0, 172.0];
-const COLUMNS: usize = 4;
-const ROWS: usize = 4;
+const ROW_Y: f32 = 80.0;
+const ROW_H: f32 = 23.0;
 /// The articulations.
-const STRIP: [f32; 4] = [12.0, 266.0, 1016.0, 28.0];
+const STRIP: [f32; 4] = [12.0, 298.0, 1016.0, 24.0];
 
 struct Panel {
     title: &'static str,
@@ -32,7 +34,7 @@ struct Panel {
     cells: &'static [P],
 }
 
-const R1: f32 = 406.0;
+const R1: f32 = 410.0;
 const R2: f32 = R1 + ROW + 8.0;
 
 const PANELS: [Panel; 5] = [
@@ -61,10 +63,18 @@ fn articulation_box(i: usize) -> [f32; 4] {
     [STRIP[0] + w * i as f32, STRIP[1] + 2.0, w, STRIP[3] - 4.0]
 }
 
-/// Box of the instrument at place `i` of its family, filled column by column.
-fn instrument_box(i: usize) -> [f32; 4] {
-    let (w, h) = ((GRID[2] - 12.0) / COLUMNS as f32, (GRID[3] - 12.0) / ROWS as f32);
-    [GRID[0] + 6.0 + w * (i / ROWS) as f32, GRID[1] + 8.0 + h * (i % ROWS) as f32, w, h - 4.0]
+/// The instruments of a family beside each other, longer names with more room.
+fn row(family: usize) -> Vec<(usize, [f32; 4])> {
+    let share = |m: usize| MODELS[m].name.len() as f32 + 4.0;
+    let unit = (WIDTH - 24.0) / members(family).map(share).sum::<f32>();
+    let mut x = 12.0;
+    members(family)
+        .map(|m| {
+            let w = share(m) * unit;
+            x += w;
+            (m, [x - w, ROW_Y, w, ROW_H])
+        })
+        .collect()
 }
 
 fn members(family: usize) -> impl Iterator<Item = usize> {
@@ -85,7 +95,8 @@ fn cells() -> impl Iterator<Item = (P, [f32; 4])> {
 fn kind(p: P) -> Kind {
     match PARAMS[p as usize].range {
         Range::Choice(_) => Kind::Switch { titled: false },
-        _ => Kind::Knob(Finish::Flat(theme::ACCENT)),
+        _ if matches!(p, P::Low | P::High) => Kind::Knob(Finish::Centred),
+        _ => Kind::Knob(Finish::Black),
     }
 }
 
@@ -94,12 +105,12 @@ fn picked(v: &Values) -> usize {
 }
 
 /// A name that can be chosen, one of several.
-fn name(c: &mut Canvas, [x, y, w, h]: [f32; 4], now: bool, hot: bool, text: &str) {
+fn name(c: &mut Canvas, [x, y, w, h]: [f32; 4], size: f32, now: bool, hot: bool, text: &str) {
     if now || hot {
         c.round(x + 2.0, y, w - 4.0, h, 7.0, Ink(255, 255, 255, if now { 0.13 } else { 0.05 }));
     }
     let ink = if now { theme::TEXT_HI } else if hot { theme::TEXT } else { theme::TEXT_SUB };
-    c.text(x + w * 0.5, y + h * 0.5, 12.0, now, Align::Center, ink, text);
+    c.text(x + w * 0.5, y + h * 0.5, size, now, Align::Center, ink, text);
 }
 
 #[derive(Default)]
@@ -118,17 +129,19 @@ impl Stage {
 }
 
 impl Face for Stage {
-    fn back(&self, c: &mut Canvas, _page: usize) {
-        hardware::pane(c, GRID[0], GRID[1], GRID[2], GRID[3], 9.0);
+    fn back(&self, c: &mut Canvas, page: usize) {
+        picture::back(c, page);
         stage::back(c);
+        let [x, y, w, h] = STRIP;
+        hardware::glass(c, x, y, w, h, 5.0);
         for p in &PANELS {
-            hardware::pane(c, p.x, p.y, p.w, ROW, 9.0);
-            c.text(p.x + 12.0, p.y + 13.0, 10.5, true, Align::Left, theme::TEXT_SUB, p.title);
+            hardware::plate(c, p.x, p.y, p.w, ROW);
+            c.text(p.x + 20.0, p.y + 13.0, 10.5, true, Align::Left, theme::TEXT, p.title);
         }
     }
 
     fn page(&self, v: &Values) -> usize {
-        self.family(v)
+        picked(v)
     }
 
     fn controls(&self, _page: usize) -> Vec<Control> {
@@ -164,38 +177,34 @@ impl Face for Stage {
     fn front(&self, c: &mut Canvas, s: &Scene) {
         let (family, now) = (self.family(s.values), picked(s.values));
         for (i, (_, title)) in FAMILIES.iter().enumerate() {
-            name(c, tab_box(i), i == family, s.hover == Some((FAMILY, i as i32)), title);
+            name(c, tab_box(i), 12.0, i == family, s.hover == Some((FAMILY, i as i32)), title);
         }
-        for (i, m) in members(family).enumerate() {
-            name(c, instrument_box(i), m == now, s.hover == Some((INSTRUMENT, m as i32)), MODELS[m].name);
+        for (m, area) in row(family) {
+            name(c, area, 10.5, m == now, s.hover == Some((INSTRUMENT, m as i32)), MODELS[m].name);
         }
         let hot = s.hover.filter(|own| own.0 == INSTRUMENT).map(|own| own.1 as usize);
         stage::draw(c, family, now, hot);
     }
 
     fn motion(&mut self, c: &mut Canvas, s: &Scene) {
-        let [x, y, w, h] = STRIP;
-        c.rect(x, y, w, h, theme::BG);
-        hardware::pane(c, x, y, w, h, 9.0);
         let now = switched(s.view).unwrap_or_else(|| s.values.choice(P::Articulation));
         for (i, text) in ARTICULATION_NAMES.iter().enumerate() {
-            name(c, articulation_box(i), i == now, s.hover == Some((ARTICULATION, i as i32)), text);
+            name(c, articulation_box(i), 11.5, i == now, s.hover == Some((ARTICULATION, i as i32)), text);
         }
         let hover = s.hover.filter(|own| own.0 == KEY).map(|own| own.1 as u8);
         let down: Vec<u8> = keys_down(s.view).collect();
-        stage::draw_keys(c, MODELS[picked(s.values)].range, &down, hover);
+        let model = picked(s.values);
+        stage::draw_keys(c, MODELS[model].range, &down, hover);
+        let plucked = ARTICULATION_NAMES[now] == "Pizzicato";
+        picture::motion(c, model, &picture::Playing { notes: &down, plucked, phase: s.phase });
     }
 
     fn lively(&self, view: &[f32]) -> bool {
         view.iter().any(|v| *v > 0.0)
     }
 
-    fn flat(&self) -> bool {
-        true
-    }
-
     fn motion_boxes(&self) -> Vec<[f32; 4]> {
-        vec![STRIP, stage::KEYS]
+        vec![picture::BOX, STRIP, stage::KEYS]
     }
 
     fn hit(&self, x: f32, y: f32, s: &Scene) -> Option<Own> {
@@ -203,14 +212,18 @@ impl Face for Stage {
             return Some((FAMILY, i as i32));
         }
         let family = self.family(s.values);
-        let listed = members(family).enumerate().find(|(i, _)| inside(instrument_box(*i), x, y)).map(|(_, m)| m);
+        let listed = row(family).into_iter().find(|(_, area)| inside(*area, x, y)).map(|(m, _)| m);
         if let Some(m) = listed.or_else(|| stage::seat_at(family, x, y)) {
             return Some((INSTRUMENT, m as i32));
         }
         if let Some(i) = (0..ARTICULATION_NAMES.len()).find(|&i| inside(articulation_box(i), x, y)) {
             return Some((ARTICULATION, i as i32));
         }
-        stage::key_at(x, y).map(|n| (KEY, n as i32))
+        match picture::under(picked(s.values), x, y) {
+            Some(Under::Player(m)) => Some((INSTRUMENT, m as i32)),
+            Some(Under::Note(n)) => Some((KEY, n as i32)),
+            None => stage::key_at(x, y).map(|n| (KEY, n as i32)),
+        }
     }
 
     fn quiet(&self, own: Own) -> bool {
@@ -293,10 +306,9 @@ mod tests {
         let (shared, mut e) = editor();
         let mut clicked = 0;
         for f in 0..FAMILIES.len() {
-            assert!(members(f).count() <= COLUMNS * ROWS, "{} has no room", FAMILIES[f].1);
-            for (i, m) in members(f).enumerate() {
+            for (m, area) in row(f) {
                 click(&mut e, tab_box(f));
-                click(&mut e, instrument_box(i));
+                click(&mut e, area);
                 assert_eq!(shared.values.choice(P::Instrument), m);
                 clicked += 1;
             }

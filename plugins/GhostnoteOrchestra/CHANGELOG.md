@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+
+A window like that of Ghostnote Guitar.
+
+- A picture of every instrument, which shows what it plays: fingers and bow on the strings, valves and slides where players have them, the bars, pipes and strings of each note
+- Play on the picture: strings, bars, bells, pipes, harp and timpani sound where you click, and you can drag over them
+- Ensembles show who is in them and who plays each note; click one to choose it
+- Knobs, switches and metal panels like the guitar's
+- 23 more presets, so every instrument has one
+- The sound, the parameters and saved projects stay as they are
+
 ## 1.0.0
 
 First release.

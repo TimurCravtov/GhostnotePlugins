@@ -1,6 +1,6 @@
 [package]
 name = "ghostnote-orchestra"
-version = "1.0.0"
+version = "1.1.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -11,4 +11,5 @@ description = "Ghostnote Orchestra: a VST3 instrument that models the instrument
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+tiny-skia.workspace = true
 ghostnote-kit.workspace = true

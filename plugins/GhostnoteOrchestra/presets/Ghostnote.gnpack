@@ -59,6 +59,31 @@
       }
     },
     {
+      "name": "Violas",
+      "category": "Strings",
+      "values": {
+        "Instrument": "Violas"
+      }
+    },
+    {
+      "name": "Viola Solo",
+      "category": "Strings",
+      "values": {
+        "Instrument": "Solo Viola",
+        "Play Mode": "Legato",
+        "Glide": 60,
+        "Distance": 20
+      }
+    },
+    {
+      "name": "Bass Solo",
+      "category": "Strings",
+      "values": {
+        "Instrument": "Solo Bass",
+        "Distance": 20
+      }
+    },
+    {
       "name": "Flute Solo",
       "category": "Woodwinds",
       "values": {
@@ -97,6 +122,41 @@
       }
     },
     {
+      "name": "Piccolo",
+      "category": "Woodwinds",
+      "values": {
+        "Instrument": "Piccolo"
+      }
+    },
+    {
+      "name": "Alto Flute",
+      "category": "Woodwinds",
+      "values": {
+        "Instrument": "Alto Flute"
+      }
+    },
+    {
+      "name": "English Horn",
+      "category": "Woodwinds",
+      "values": {
+        "Instrument": "English Horn"
+      }
+    },
+    {
+      "name": "Bass Clarinet",
+      "category": "Woodwinds",
+      "values": {
+        "Instrument": "Bass Clarinet"
+      }
+    },
+    {
+      "name": "Contrabassoon",
+      "category": "Woodwinds",
+      "values": {
+        "Instrument": "Contrabassoon"
+      }
+    },
+    {
       "name": "Trumpet Solo",
       "category": "Brass",
       "values": {
@@ -123,6 +183,55 @@
         "Attack": 125,
         "Release": 140,
         "Reverb Mix": 50
+      }
+    },
+    {
+      "name": "Cornet",
+      "category": "Brass",
+      "values": {
+        "Instrument": "Cornet"
+      }
+    },
+    {
+      "name": "French Horn",
+      "category": "Brass",
+      "values": {
+        "Instrument": "French Horn"
+      }
+    },
+    {
+      "name": "Trombone",
+      "category": "Brass",
+      "values": {
+        "Instrument": "Trombone"
+      }
+    },
+    {
+      "name": "Bass Trombone",
+      "category": "Brass",
+      "values": {
+        "Instrument": "Bass Trombone"
+      }
+    },
+    {
+      "name": "Tuba",
+      "category": "Brass",
+      "values": {
+        "Instrument": "Tuba"
+      }
+    },
+    {
+      "name": "Trumpets",
+      "category": "Brass",
+      "values": {
+        "Instrument": "Trumpets"
+      }
+    },
+    {
+      "name": "Trombones",
+      "category": "Brass",
+      "values": {
+        "Instrument": "Trombones"
       }
     },
     {
@@ -196,6 +305,48 @@
       }
     },
     {
+      "name": "Crash Cymbals",
+      "category": "Percussion",
+      "values": {
+        "Instrument": "Crash Cymbals"
+      }
+    },
+    {
+      "name": "Tam-tam",
+      "category": "Percussion",
+      "values": {
+        "Instrument": "Tam-tam"
+      }
+    },
+    {
+      "name": "Triangle",
+      "category": "Percussion",
+      "values": {
+        "Instrument": "Triangle"
+      }
+    },
+    {
+      "name": "Tambourine",
+      "category": "Percussion",
+      "values": {
+        "Instrument": "Tambourine"
+      }
+    },
+    {
+      "name": "Xylophone",
+      "category": "Percussion",
+      "values": {
+        "Instrument": "Xylophone"
+      }
+    },
+    {
+      "name": "Tubular Bells",
+      "category": "Percussion",
+      "values": {
+        "Instrument": "Tubular Bells"
+      }
+    },
+    {
       "name": "Harp",
       "category": "Keys",
       "values": {
@@ -237,6 +388,20 @@
         "Instrument": "Organ",
         "Reverb Mix": 60,
         "Reverb Size": 95
+      }
+    },
+    {
+      "name": "Harpsichord",
+      "category": "Keys",
+      "values": {
+        "Instrument": "Harpsichord"
+      }
+    },
+    {
+      "name": "Men's Choir",
+      "category": "Keys",
+      "values": {
+        "Instrument": "Choir Men"
       }
     },
     {
